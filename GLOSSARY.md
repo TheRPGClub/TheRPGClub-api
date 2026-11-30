@@ -17,7 +17,7 @@ The look a Member chooses for the website, from colours and type to the shape of
 _Avoid_: Skin, style, dark mode, appearance
 
 **Released Theme**:
-A Theme every Member may choose once the Themes Feature is Live. A Theme that is not yet released can be chosen only by staff, so a new Theme can be tried on the real site before Members see it.
+A Theme every Member may choose once the Themes Feature is Live. Admins and Superadmins release a Theme, and can unrelease it, from the Staff desk; the club's default Theme is always released. A Theme that is not yet released can be chosen only by staff, so a new Theme can be tried on the real site before Members see it. Unreleasing a Theme keeps every Member's choice of it, which returns when it is released again.
 _Avoid_: Live theme, public theme, beta theme
 
 **Pinned Page**:
