@@ -21,6 +21,8 @@ Rails.application.routes.draw do
       # and change its state; the bot names the acting Discord user.
       get   "features",      to: "features#index"
       patch "features/:key", to: "features#update"
+      get   "theme_releases",      to: "theme_releases#index"
+      patch "theme_releases/:key", to: "theme_releases#update"
 
       # Unauthenticated, read-only club content for www's logged-out landing.
       namespace :public do

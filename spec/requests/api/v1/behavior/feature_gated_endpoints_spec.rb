@@ -304,6 +304,7 @@ RSpec.describe "feature-gated endpoints", type: :request do
     "api/v1/users" => nil,
     "api/v1/feature_access" => nil,
     "api/v1/features" => nil,
+    "api/v1/theme_releases" => nil,
     "api/v1/feature_preferences" => nil,
     "api/v1/pinned_pages" => nil,
     # The Member's Theme: the Themes Feature limits which Themes they may
