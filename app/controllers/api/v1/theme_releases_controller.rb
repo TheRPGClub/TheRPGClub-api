@@ -28,8 +28,9 @@ module Api
       # 404 for a key not in the code list; 422 for a `released` that is not a
       # boolean, or for unreleasing the club default. Neither changes anything.
       def update
-        data = request_data
         return render(json: { error: "not_found" }, status: :not_found) unless Themes.known?(params[:key])
+
+        data = request_data
 
         released = data["released"]
         unless [ true, false ].include?(released)

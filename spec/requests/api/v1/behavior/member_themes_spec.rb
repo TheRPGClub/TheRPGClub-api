@@ -228,6 +228,20 @@ RSpec.describe "api/v1/me/theme behavior", type: :request do
     end
   end
 
+  it "reads the Released Themes once when a Member chooses a Theme" do
+    set_feature_flag("themes", "live")
+    release_aero
+    user = member
+    headers = auth_headers_for(user)
+    reads = 0
+    callback = ->(*, payload) { reads += 1 if payload[:sql].match?(/FROM "theme_releases"/) }
+
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { choose(user, "aero", headers) }
+
+    expect(response).to have_http_status(:ok)
+    expect(reads).to eq(1)
+  end
+
   it "answers 400 without a theme parameter" do
     put "/api/v1/me/theme", params: {}, headers: auth_headers_for(member), as: :json
 

@@ -29,6 +29,13 @@ Features.keys.each do |key|
     reason: "Development seed")
 end
 
+# --- Theme releases ------------------------------------------------------------
+# The migration seeds these rows, but a DB loaded from schema.rb has none, so
+# Aero would read as unreleased. Release them as the migration does, the
+# club default included (Themes.release! never writes the default's row).
+ThemeRelease.insert_all(%w[monthly-issue aero].map { |key| { theme_key: key, released_by: ThemeRelease::SYSTEM, released_at: Time.current } },
+  unique_by: :theme_key)
+
 # --- News --------------------------------------------------------------------
 # Link previews to the real games' IGDB pages, using their B2 covers as the
 # preview image. Spread over three weeks, a few posted today so the

@@ -4,8 +4,8 @@ module Themes
   # What staff see of every Theme on the Staff desk's Themes tool (spec
   # api#530, ticket api#531): its key and name, whether it is the club
   # default, whether it is released and by whom and when, and how many
-  # Members have chosen it (their stored Theme, whether or not they can use
-  # it now).
+  # Members have chosen it (active Members' stored Theme, whether or not they
+  # can use it now; bots and those who left the server are not counted).
   #
   # The club default always reads as released; it has a release's who and
   # when only when it has a row (the seed's, by "system").
@@ -21,7 +21,7 @@ module Themes
     def build(themes)
       keys = themes.map(&:key)
       releases = ThemeRelease.where(theme_key: keys).index_by(&:theme_key)
-      counts = RpgClubUser.where(theme: keys).group(:theme).count
+      counts = RpgClubUser.active.where(theme: keys).group(:theme).count
       names = Features::StaffList.display_names(releases.values.map(&:released_by) - [ ThemeRelease::SYSTEM ])
 
       themes.map do |theme|

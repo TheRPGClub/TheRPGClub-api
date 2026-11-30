@@ -3,7 +3,8 @@
 module Themes
   # A Member's Theme as their Feature access allows it (spec api#523, ticket
   # api#524; docs/adr/0017). Which Themes are released is staff-set (spec
-  # api#530; docs/adr/0018), read once per Choice from Themes.released_keys.
+  # api#530; docs/adr/0018), read at most once from Themes.released_keys and
+  # shared by every Choice made from this one with #for_chosen.
   #
   # Which Themes the Member may choose follows the Themes Feature:
   #   Off      only the default, for everyone.
@@ -33,10 +34,16 @@ module Themes
     def self.default = new(nil, nil)
 
     # `access` is the viewer's Features::Access (nil allows only the default).
-    def initialize(access, chosen)
+    # `released_keys` is Themes.released_keys when the caller already has it.
+    def initialize(access, chosen, released_keys: nil)
       @access = access
       @chosen = chosen.presence
+      @released_keys = released_keys
     end
+
+    # The same viewer's Choice with `chosen` stored instead, reusing the
+    # Released Themes if this one read them, so a request reads them once.
+    def for_chosen(chosen) = self.class.new(@access, chosen, released_keys: @released_keys)
 
     def available?(key)
       return true if key == DEFAULT
@@ -78,6 +85,8 @@ module Themes
       released?(chosen) || @access&.staff? || false
     end
 
-    def released?(key) = key == DEFAULT || (@released_keys ||= Themes.released_keys).include?(key)
+    def released?(key) = key == DEFAULT || released_keys.include?(key)
+
+    def released_keys = @released_keys ||= Themes.released_keys
   end
 end

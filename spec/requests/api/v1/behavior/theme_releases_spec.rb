@@ -69,6 +69,16 @@ RSpec.describe "staff Theme releases", type: :request do
       expect(entry("aero")).to include("released" => false, "chosen_count" => 1)
     end
 
+    it "counts only active Members, not bots or those who left the server" do
+      create(:user, role_member: true, theme: "aero")
+      create(:user, is_bot: true, theme: "aero")
+      create(:user, role_member: true, theme: "aero", server_left_at: 1.day.ago)
+
+      get "/api/v1/theme_releases", headers: auth_headers_for(admin)
+
+      expect(entry("aero")).to include("chosen_count" => 1)
+    end
+
     it "ignores a release whose Theme left the code list" do
       release("vaporwave")
 
@@ -179,6 +189,13 @@ RSpec.describe "staff Theme releases", type: :request do
         expect(json).to eq("error" => "released must be true or false")
       end
       expect(ThemeRelease.count).to eq(0)
+    end
+
+    it "answers 404 for an unknown key even without data" do
+      patch "/api/v1/theme_releases/vaporwave", params: {}, headers: auth_headers_for(admin), as: :json
+
+      expect(response).to have_http_status(:not_found)
+      expect(json).to eq("error" => "not_found")
     end
 
     it "answers 400 without data" do
