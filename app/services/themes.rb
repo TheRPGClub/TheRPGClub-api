@@ -24,7 +24,7 @@ module Themes
 
   LIST = [
     theme("monthly-issue", "Monthly Issue", released: true),
-    theme("aero", "Frutiger Aero", released: false)
+    theme("aero", "Frutiger Aero", released: true)
   ].freeze
 
   BY_KEY = LIST.index_by(&:key).freeze
