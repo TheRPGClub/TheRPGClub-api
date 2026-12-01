@@ -158,12 +158,14 @@ class BotJob < ApplicationRecord
     LEASES.fetch(kind, LEASE)
   end
 
-  # The bot's poll. While the signal is down this answers [] from SQLite
-  # alone. Otherwise it returns expired claims to the queue, claims up to
-  # `limit` queued jobs (oldest first; SKIP LOCKED lets overlapping polls
-  # split the queue), and lowers the signal once nothing is queued, set to
-  # come back up when the earliest open claim's lease runs out.
+  # The bot's poll. First notes the bot's check-in (the About page's status).
+  # While the signal is down this answers [] from SQLite alone. Otherwise it
+  # returns expired claims to the queue, claims up to `limit` queued jobs
+  # (oldest first; SKIP LOCKED lets overlapping polls split the queue), and
+  # lowers the signal once nothing is queued, set to come back up when the
+  # earliest open claim's lease runs out.
   def self.poll!(limit:, now: Time.current)
+    WorkSignal.check_in!(now: now)
     signal = WorkSignal.read(now: now)
     return [] unless signal[:up]
 

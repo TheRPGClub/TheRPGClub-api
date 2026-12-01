@@ -38357,6 +38357,44 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+  "/api/v1/service_status":
+    get:
+      summary: The service status
+      tags:
+      - Service Status
+      description: 'When the bot last checked in: the time of its last bot job claim
+        (its poll, about every 10 seconds, whether or not jobs came back). The About
+        page derives the Bot status from it. Read from a machine-local file, never
+        Postgres or Solid Cache, so a steady poll lets the database sleep: it needs
+        no authentication. `last_seen_at` is null until the bot has checked in on
+        this API machine (a fresh machine reads as not checked yet). The API''s own
+        up/down state is the `/up` health check. Answered with `Cache-Control: no-store`.'
+      security: []
+      responses:
+        '200':
+          description: the service status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      bot:
+                        type: object
+                        properties:
+                          last_seen_at:
+                            type: string
+                            format: date-time
+                            nullable: true
+                            example: '2026-12-01T20:37:39Z'
+                        required:
+                        - last_seen_at
+                    required:
+                    - bot
+                required:
+                - data
   "/api/v1/session":
     get:
       summary: Current session
