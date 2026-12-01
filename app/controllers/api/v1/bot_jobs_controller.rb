@@ -51,7 +51,10 @@ module Api
 
       private
 
+      # Every report is bot activity, so it counts as a check-in (the About
+      # page's Bot status) whatever the outcome.
       def acknowledge(status, error_message: nil, result_text: nil)
+        BotJob::WorkSignal.check_in!
         job = BotJob.includes(:requested_by).find(params[:id])
         job.ack!(status: status, error_message: error_message, result_text: result_text)
         render json: { data: BotJobResource.new(job).serializable_hash }
