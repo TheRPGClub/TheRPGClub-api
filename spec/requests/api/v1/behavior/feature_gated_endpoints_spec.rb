@@ -368,7 +368,9 @@ RSpec.describe "feature-gated endpoints", type: :request do
     # Roadmap (spec api#505)
     "api/v1/roadmap" => "roadmap",
     "api/v1/roadmap_milestones" => "roadmap",
-    "api/v1/roadmap_items" => "roadmap"
+    "api/v1/roadmap_items" => "roadmap",
+    # The About page's service status (spec api#535): public, no Feature.
+    "api/v1/service_status" => nil
   }
 
   it "has every routed controller declare the Feature it belongs to, or none" do
