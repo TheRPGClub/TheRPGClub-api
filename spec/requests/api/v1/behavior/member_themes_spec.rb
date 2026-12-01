@@ -34,12 +34,18 @@ RSpec.describe "api/v1/me/theme behavior", type: :request do
 
   def stored(user) = user.reload.theme
 
-  # Aero as a Released Theme, as the owner's cutover (api#525) will mark it.
-  def release_aero
-    list = Themes::LIST.map { |theme| theme.key == "aero" ? theme.with(released: true) : theme }.freeze
+  # Aero with the given released marker, whatever the shipped list says.
+  def set_aero_released(released)
+    list = Themes::LIST.map { |theme| theme.key == "aero" ? theme.with(released: released) : theme }.freeze
     stub_const("Themes::LIST", list)
     stub_const("Themes::BY_KEY", list.index_by(&:key).freeze)
   end
+
+  def release_aero = set_aero_released(true)
+
+  # These examples cover the rules for an unreleased Theme, so Aero starts
+  # unreleased here even though it ships released (api#525).
+  before { set_aero_released(false) }
 
   # Who may choose Aero, by the Themes Feature's state, the viewer, and
   # whether Aero is released.
