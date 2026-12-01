@@ -7,6 +7,7 @@ require "rails_helper"
 # the Themes they may choose with their stored choice. PUT /api/v1/me/theme
 # stores it. The Themes Feature decides who may choose a Theme other than
 # the default; an unreleased Theme is staff-only even while Themes is Live.
+# Staff release a Theme (spec api#530; docs/adr/0018).
 RSpec.describe "api/v1/me/theme behavior", type: :request do
   let(:member) { create(:user, role_member: true) }
   let(:admin) { create(:user, role_member: true, role_admin: true) }
@@ -34,18 +35,9 @@ RSpec.describe "api/v1/me/theme behavior", type: :request do
 
   def stored(user) = user.reload.theme
 
-  # Aero with the given released marker, whatever the shipped list says.
-  def set_aero_released(released)
-    list = Themes::LIST.map { |theme| theme.key == "aero" ? theme.with(released: released) : theme }.freeze
-    stub_const("Themes::LIST", list)
-    stub_const("Themes::BY_KEY", list.index_by(&:key).freeze)
-  end
-
-  def release_aero = set_aero_released(true)
-
-  # These examples cover the rules for an unreleased Theme, so Aero starts
-  # unreleased here even though it ships released (api#525).
-  before { set_aero_released(false) }
+  # Aero as a Released Theme, as staff release it (spec api#530). With no
+  # release Aero is unreleased, so the examples start there.
+  def release_aero = ThemeRelease.create!(theme_key: "aero", released_by: ThemeRelease::SYSTEM, released_at: Time.current)
 
   # Who may choose Aero, by the Themes Feature's state, the viewer, and
   # whether Aero is released.
@@ -234,6 +226,20 @@ RSpec.describe "api/v1/me/theme behavior", type: :request do
       expect(response).to have_http_status(:ok)
       expect(json["theme"]).to eq("aero")
     end
+  end
+
+  it "reads the Released Themes once when a Member chooses a Theme" do
+    set_feature_flag("themes", "live")
+    release_aero
+    user = member
+    headers = auth_headers_for(user)
+    reads = 0
+    callback = ->(*, payload) { reads += 1 if payload[:sql].match?(/FROM "theme_releases"/) }
+
+    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { choose(user, "aero", headers) }
+
+    expect(response).to have_http_status(:ok)
+    expect(reads).to eq(1)
   end
 
   it "answers 400 without a theme parameter" do

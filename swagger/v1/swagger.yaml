@@ -7168,7 +7168,8 @@ components:
         released:
           type: boolean
           description: 'A Released Theme: every Member may choose it once Themes is
-            Live. An unreleased one is staff-only.'
+            Live. An unreleased one is staff-only. Admins and Superadmins release
+            Themes (`/api/v1/theme_releases`).'
         available:
           type: boolean
           description: Whether the viewer may choose it now. False only for their
@@ -7178,6 +7179,54 @@ components:
       - name
       - released
       - available
+    ThemeReleaseEntry:
+      type: object
+      properties:
+        key:
+          type: string
+          example: aero
+        name:
+          type: string
+          example: Frutiger Aero
+        default:
+          type: boolean
+          description: 'The club default (monthly-issue): always released; it can''t
+            be unreleased.'
+        released:
+          type: boolean
+          description: 'A Released Theme: every Member may choose it once Themes is
+            Live. A Theme with no release (new in the code list) is unreleased.'
+        released_by:
+          type: string
+          nullable: true
+          example: '123456789012345678'
+          description: 'Who released it: the staff member''s Discord user id, or `system`
+            (the seed). Null when unreleased, and for the club default with no stored
+            release.'
+        released_by_name:
+          type: string
+          nullable: true
+          example: Ada
+          description: The staff member's display name; null for `system`, a member
+            with no record, or no release.
+        released_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When it was released (the latest release only).
+        chosen_count:
+          type: integer
+          description: Members whose stored Theme is this one, whether or not they
+            can use it now.
+      required:
+      - key
+      - name
+      - default
+      - released
+      - released_by
+      - released_by_name
+      - released_at
+      - chosen_count
     MemberTheme:
       type: object
       properties:
@@ -40083,6 +40132,134 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+  "/api/v1/theme_releases":
+    get:
+      summary: List every Theme with its release
+      tags:
+      - Theme Releases
+      description: Every Theme in the code list, in list order, with whether it is
+        released, who released it and when (only the latest release is kept), and
+        how many Members chose it. The club default is always released. A release
+        whose Theme left the code list is ignored and not listed. Not the IGDB game
+        themes (`/api/v1/themes`). Signed-in Admins and Superadmins only. Moderators,
+        members and the bot's service token get 403.
+      responses:
+        '200':
+          description: every Theme
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/ThemeReleaseEntry"
+                required:
+                - data
+        '403':
+          description: 'forbidden: not a signed-in Admin or Superadmin'
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/theme_releases/{key}":
+    parameters:
+    - name: key
+      in: path
+      required: true
+      schema:
+        type: string
+        enum:
+        - monthly-issue
+        - aero
+      description: The Theme key.
+    patch:
+      summary: Release or unrelease a Theme
+      tags:
+      - Theme Releases
+      description: 'Releases (`released: true`) or unreleases a Theme. Releasing records
+        the acting staff member and the time; unreleasing removes the release and
+        keeps every Member''s stored choice, which resolves to the club default until
+        the Theme is released again. Members see the change on their next request
+        (session and `PUT /api/v1/me/theme`). Setting the release the Theme already
+        has changes nothing (a re-release keeps who and when) and answers `meta.changed:
+        false`. Creates no Pending Change and no bot job. Signed-in Admins and Superadmins
+        only. Moderators, members and the bot''s service token get 403.'
+      parameters: []
+      responses:
+        '200':
+          description: the Theme's entry after the change
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/ThemeReleaseEntry"
+                  meta:
+                    type: object
+                    properties:
+                      changed:
+                        type: boolean
+                        description: False when the Theme already had that release.
+                    required:
+                    - changed
+                required:
+                - data
+                - meta
+        '400':
+          description: missing `data`
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: 'forbidden: not a signed-in Admin or Superadmin'
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: not a Theme in the code list
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '422':
+          description: "`released` is not a boolean, or unreleasing the club default"
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  type: object
+                  properties:
+                    released:
+                      type: boolean
+                  required:
+                  - released
+              required:
+              - data
+        required: true
   "/api/v1/themes":
     get:
       summary: List themes

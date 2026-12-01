@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -1534,6 +1534,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_150000) do
     t.datetime "updated_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
     t.index "lower((label)::text)", name: "index_social_platforms_on_lower_label", unique: true
     t.index ["position"], name: "index_social_platforms_on_position"
+  end
+
+  create_table "theme_releases", force: :cascade do |t|
+    t.string "theme_key", limit: 64, null: false
+    t.string "released_by", limit: 30, null: false
+    t.datetime "released_at", null: false
+    t.index ["theme_key"], name: "index_theme_releases_on_theme_key", unique: true
   end
 
   create_table "thread_game_links", primary_key: ["thread_id", "gamedb_game_id"], force: :cascade do |t|

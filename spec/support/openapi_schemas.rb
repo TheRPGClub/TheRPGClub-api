@@ -2243,10 +2243,31 @@ module OpenapiSchemas
         key: str(example: "aero"),
         name: str(example: "Frutiger Aero"),
         released: bool.merge(description: "A Released Theme: every Member may choose it once Themes is Live. " \
-                                          "An unreleased one is staff-only."),
+                                          "An unreleased one is staff-only. Admins and Superadmins " \
+                                          "release Themes (`/api/v1/theme_releases`)."),
         available: bool.merge(description: "Whether the viewer may choose it now. False only for their stored " \
                                            "Theme when it is unavailable to them."),
         _required: %w[key name released available]
+      ),
+      # Staff release Themes (spec api#530, ticket api#531; docs/adr/0018):
+      # GET /api/v1/theme_releases and PATCH /api/v1/theme_releases/{key}.
+      ThemeReleaseEntry: obj(
+        key: str(example: "aero"),
+        name: str(example: "Frutiger Aero"),
+        default: bool.merge(description: "The club default (monthly-issue): always released; it can't be " \
+                                         "unreleased."),
+        released: bool.merge(description: "A Released Theme: every Member may choose it once Themes is Live. A " \
+                                          "Theme with no release (new in the code list) is unreleased."),
+        released_by: str(nullable: true, example: "123456789012345678",
+          description: "Who released it: the staff member's Discord user id, or `system` (the seed). Null when " \
+                       "unreleased, and for the club default with no stored release."),
+        released_by_name: str(nullable: true, example: "Ada",
+          description: "The staff member's display name; null for `system`, a member with no record, or no " \
+                       "release."),
+        released_at: ts(nullable: true).merge(description: "When it was released (the latest release only)."),
+        chosen_count: int.merge(description: "Members whose stored Theme is this one, whether or not they can " \
+                                             "use it now."),
+        _required: %w[key name default released released_by released_by_name released_at chosen_count]
       ),
       MemberTheme: obj(
         theme: str(example: "monthly-issue",

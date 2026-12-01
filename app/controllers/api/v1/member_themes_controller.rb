@@ -30,12 +30,11 @@ module Api
         return render(json: { error: "not_found" }, status: :not_found) unless user
 
         access = Features::Access.for_viewer(user, staff: admin_or_above?)
-        if key && !Themes::Choice.new(access, nil).available?(key)
-          return render(json: { error: "forbidden" }, status: :forbidden)
-        end
+        choice = Themes::Choice.new(access, nil)
+        return render(json: { error: "forbidden" }, status: :forbidden) if key && !choice.available?(key)
 
         user.update_columns(theme: key)
-        render json: Themes::Choice.new(access, key).document
+        render json: choice.for_chosen(key).document
       end
 
       private
