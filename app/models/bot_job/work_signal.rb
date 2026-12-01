@@ -15,6 +15,11 @@ class BotJob
   # reads as up, so a fresh machine (ephemeral rootfs) checks Postgres once;
   # config/initializers/bot_job_work_signal.rb also raises it on server boot.
   #
+  # The same file holds the bot's check-in (`check_in`, one row once the bot
+  # has polled): the time of its last claim, which the About page's service
+  # status reads (spec api#535), again without touching Postgres. A fresh
+  # machine has none until the bot's next poll.
+  #
   # Assumes a single API machine, as today. Several machines would need a
   # shared signal.
   module WorkSignal
@@ -46,6 +51,19 @@ class BotJob
       end
     end
 
+    # Note that the bot polled for work just now.
+    def check_in!(now: Time.current)
+      with_db do |db|
+        db.execute("INSERT OR REPLACE INTO check_in (id, seen_at) VALUES (1, ?)", [ now.to_f ])
+      end
+    end
+
+    # When the bot last polled on this machine, or nil before it has.
+    def last_check_in_at
+      seen_at = with_db { |db| db.get_first_value("SELECT seen_at FROM check_in WHERE id = 1") }
+      seen_at && Time.zone.at(seen_at)
+    end
+
     def path
       Rails.root.join("storage", "#{Rails.env}_bot_job_signal.sqlite3").to_s
     end
@@ -65,6 +83,7 @@ class BotJob
     def create_schema(db)
       db.execute("CREATE TABLE IF NOT EXISTS signal (id INTEGER PRIMARY KEY, due_at REAL, version INTEGER NOT NULL)")
       db.execute("INSERT OR IGNORE INTO signal (id, due_at, version) VALUES (1, 0, 0)")
+      db.execute("CREATE TABLE IF NOT EXISTS check_in (id INTEGER PRIMARY KEY, seen_at REAL NOT NULL)")
     end
 
     def with_db

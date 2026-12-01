@@ -476,6 +476,9 @@ Rails.application.routes.draw do
       post "bot_jobs/:id/done",    to: "bot_jobs#done"
       post "bot_jobs/:id/failed",  to: "bot_jobs#failed"
       get  "bot_jobs/:id",         to: "bot_jobs#show"
+      # The About page's service status (spec api#535): the bot's last check-in,
+      # public and read without Postgres.
+      get  "service_status",       to: "service_status#show"
       # The image backfill (Superadmin, #338): start a run, read its progress.
       get  "image_backfill_runs/latest", to: "image_backfill_runs#latest"
       resources :image_backfill_runs, only: %i[create show]
