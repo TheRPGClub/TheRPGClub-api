@@ -226,6 +226,23 @@ RSpec.describe "Library Progress meters", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
+    it "refuses more than one user_id" do
+      get "/api/v1/platforms/#{ps2.platform_id}/progress", params: { user_id: [ other.user_id, member.user_id ] },
+        headers: auth_headers_for(member)
+
+      expect(response).to have_http_status(:bad_request)
+      expect(json).to include("error" => "invalid_user_id")
+    end
+
+    it "404s for an unknown Company before judging the role" do
+      get "/api/v1/companies/999999999/progress", params: { role: "ported" }, headers: auth_headers_for(member)
+      expect(response).to have_http_status(:not_found)
+
+      get "/api/v1/companies/999999999/progress/members", params: { role: "ported" },
+        headers: auth_headers_for(member)
+      expect(response).to have_http_status(:not_found)
+    end
+
     it "needs the bot to name the member" do
       get "/api/v1/platforms/#{ps2.platform_id}/progress", headers: service_headers
       expect(response).to have_http_status(:bad_request)

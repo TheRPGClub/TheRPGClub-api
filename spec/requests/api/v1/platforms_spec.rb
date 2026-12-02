@@ -195,7 +195,7 @@ RSpec.describe 'api/v1/platforms', type: :request do
         schema type: :object, properties: { data: { '$ref' => '#/components/schemas/LibraryProgress' } }
       end
 
-      response '400', 'the bot gave no `user_id`' do
+      response '400', 'the bot gave no `user_id`, or more than one was given (`invalid_user_id`)' do
         schema '$ref' => '#/components/schemas/Error'
       end
 

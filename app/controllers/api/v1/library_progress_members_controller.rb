@@ -7,9 +7,9 @@ module Api
     # completed each game, and the club meter. Gated by the
     # `library_progress` Feature; any signed-in member reads it.
     class LibraryProgressMembersController < ApplicationController
-      include LibraryLookup
-
       feature :library_progress
+
+      include LibraryLookup
 
       # GET /api/v1/platforms/:id/progress/members
       # GET /api/v1/companies/:id/progress/members?role=all|developed|published
