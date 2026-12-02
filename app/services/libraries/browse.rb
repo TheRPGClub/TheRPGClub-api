@@ -19,7 +19,7 @@ module Libraries
   # the counted games only. A Company counts the games of its `role`
   # (Developed by default) and is listed only with one in that role.
   # `abbreviation` is IGDB's short Platform name, null for a Company.
-  # `covers` is up to three `{ game_id, title, cover_url }` of counted games
+  # `covers` is up to eight `{ game_id, title, cover_url }` of counted games
   # with a cover: the most members completed first, then newest.
   #
   # Sorts: `az` (name), `games` (most counted games), `year` (earliest first
@@ -29,7 +29,7 @@ module Libraries
   class Browse
     SORTS = %w[az games year].freeze
     LETTERS = Franchises::Browse::LETTERS
-    COVERS = 3
+    COVERS = 8
 
     Holder = Data.define(:kind, :model, :id, :name, :abbreviation)
     PLATFORM = Holder.new(kind: :platform, model: GamedbPlatform, id: "platform_id", name: "platform_name",

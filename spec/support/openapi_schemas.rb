@@ -217,8 +217,9 @@ module OpenapiSchemas
         first_year: int(nullable: true).merge(description: "The earliest year among the counted games."),
         latest_year: int(nullable: true).merge(description: "The latest year among the counted games."),
         covers: {
-          type: :array, maxItems: 3,
-          description: "Counted games with a cover: the most members completed first, then newest.",
+          type: :array, maxItems: 8,
+          description: "Up to eight counted games with a cover (the tile's 4x2 grid): the most members completed " \
+                       "first, then newest.",
           items: obj(_required: %w[game_id title cover_url], game_id: int, title: str, cover_url: str)
         },
         progress: obj(

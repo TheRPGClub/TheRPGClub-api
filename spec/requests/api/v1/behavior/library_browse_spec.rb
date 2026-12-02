@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The /platforms and /companies indexes (spec api#539, ticket api#544;
 # GLOSSARY.md "Platform", "Company", "Library"): each Platform or Company
-# with a Library as a tile, with its counts, up to three covers, its years
+# with a Library as a tile, with its counts, up to eight covers, its years
 # and the viewer's progress when Library Progress is open to them.
 RSpec.describe "Library indexes", type: :request do
   let(:member) { create(:user) }
@@ -58,7 +58,7 @@ RSpec.describe "Library indexes", type: :request do
         "games_count" => 4, "upcoming_count" => 2, "add_ons_count" => 1, "first_year" => 2001, "latest_year" => 2006)
     end
 
-    it "gives up to three covers of counted games, the club's most completed first, then newest" do
+    it "gives covers of counted games, the club's most completed first, then newest" do
       create(:completion, user: create(:user), game: ico)
       create(:completion, user: create(:user), game: ico)
       create(:completion, user: member, game: fumito)
@@ -67,6 +67,15 @@ RSpec.describe "Library indexes", type: :request do
 
       expect(covers.pluck("game_id")).to eq([ ico.game_id, fumito.game_id, okami.game_id ])
       expect(covers.first).to include("title" => "Ico", "cover_url" => be_present)
+    end
+
+    it "gives up to eight covers, for the tile's 4x2 grid" do
+      on(ps2, *(1..6).map { |n| game("Katamari #{n}", year: 2004 + n) })
+
+      covers = browse("platforms").fetch("data").sole.fetch("covers")
+
+      expect(covers.size).to eq(8)
+      expect(covers.pluck("title")).not_to include("Ico")
     end
   end
 
