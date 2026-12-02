@@ -17949,13 +17949,14 @@ paths:
       summary: Browse companies (the /companies index)
       tags:
       - Companies
-      description: 'Every Company with at least one GameDB game of the `role` in its
-        Library (GLOSSARY.md "Library"), as the /companies index shows it: its games
-        of that role counted as on its page (out already, Add-ons aside), Upcoming
-        games and Add-ons apart, the counted games'' first and latest years, and up
-        to eight covers. Each tile has `progress` (the viewer''s games completed,
-        any Game Completion, of the total) only when the `library_progress` Feature
-        is open to the signed-in member. Members only, behind no Feature.'
+      description: 'Every Company with at least one GameDB game of the `role` other
+        than an Add-on in its Library (GLOSSARY.md "Library"; an Upcoming one is enough),
+        as the /companies index shows it: its games of that role counted as on its
+        page (out already, Add-ons aside), Upcoming games and Add-ons apart, the counted
+        games'' first and latest years, and up to eight covers (those the most current
+        members completed first, then newest). Each tile has `progress` (the viewer''s
+        games completed, any Game Completion, of the total) only when the `library_progress`
+        Feature is open to the signed-in member. Members only, behind no Feature.'
       parameters:
       - name: q
         in: query
@@ -18204,7 +18205,7 @@ paths:
                   data:
                     "$ref": "#/components/schemas/LibraryProgress"
         '400':
-          description: the bot gave no `user_id`
+          description: the bot gave no `user_id`, or more than one was given (`invalid_user_id`)
           content:
             application/json:
               schema:
@@ -33983,13 +33984,14 @@ paths:
       summary: Browse platforms (the /platforms index)
       tags:
       - Platforms
-      description: 'Every Platform with at least one GameDB game in its Library (GLOSSARY.md
-        "Library"), as the /platforms index shows it: its games counted as on its
-        page (out already, Add-ons aside), Upcoming games and Add-ons apart, the counted
-        games'' first and latest years, and up to eight covers. Each tile has `progress`
-        (the viewer''s games completed on that Platform, strictly, of the total) only
-        when the `library_progress` Feature is open to the signed-in member. Members
-        only, behind no Feature.'
+      description: 'Every Platform with at least one GameDB game other than an Add-on
+        in its Library (GLOSSARY.md "Library"; an Upcoming one is enough), as the
+        /platforms index shows it: its games counted as on its page (out already,
+        Add-ons aside), Upcoming games and Add-ons apart, the counted games'' first
+        and latest years, and up to eight covers (those the most current members completed
+        on the Platform first, then newest). Each tile has `progress` (the viewer''s
+        games completed on that Platform, strictly, of the total) only when the `library_progress`
+        Feature is open to the signed-in member. Members only, behind no Feature.'
       parameters:
       - name: q
         in: query
@@ -34137,8 +34139,9 @@ paths:
         every GameDB game linked to the Platform or with a Release on it, in date
         order, then the Upcoming games. A game''s date is its earliest Release on
         the Platform across regions, or with no Release there its first release date
-        anywhere. TBA and future games are Upcoming; Add-ons sit under their parent.
-        Members only, behind no Feature.'
+        anywhere; earliest by the end of each Release''s period, so a vague Release
+        never beats a precise one inside its period. TBA and future games are Upcoming;
+        Add-ons sit under their parent. Members only, behind no Feature.'
       responses:
         '200':
           description: library
@@ -34201,7 +34204,7 @@ paths:
                   data:
                     "$ref": "#/components/schemas/LibraryProgress"
         '400':
-          description: the bot gave no `user_id`
+          description: the bot gave no `user_id`, or more than one was given (`invalid_user_id`)
           content:
             application/json:
               schema:

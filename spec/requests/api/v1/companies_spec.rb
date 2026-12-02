@@ -33,10 +33,11 @@ RSpec.describe 'api/v1/companies', type: :request do
   path '/api/v1/companies/browse' do
     get 'Browse companies (the /companies index)' do
       tags 'Companies'
-      description 'Every Company with at least one GameDB game of the `role` in its Library (GLOSSARY.md ' \
-                  '"Library"), as the /companies index shows it: its games of that role counted as on its page ' \
-                  '(out already, Add-ons aside), Upcoming games and Add-ons apart, the counted games\' first and ' \
-                  'latest years, and up to eight covers. Each tile has `progress` (the viewer\'s games completed, ' \
+      description 'Every Company with at least one GameDB game of the `role` other than an Add-on in its Library ' \
+                  '(GLOSSARY.md "Library"; an Upcoming one is enough), as the /companies index shows it: its games ' \
+                  'of that role counted as on its page (out already, Add-ons aside), Upcoming games and Add-ons ' \
+                  'apart, the counted games\' first and latest years, and up to eight covers (those the most ' \
+                  'current members completed first, then newest). Each tile has `progress` (the viewer\'s games completed, ' \
                   'any Game Completion, of the total) only when the `library_progress` Feature is open to the ' \
                   'signed-in member. Members only, behind no Feature.'
       produces 'application/json'
@@ -146,7 +147,7 @@ RSpec.describe 'api/v1/companies', type: :request do
         schema type: :object, properties: { data: { '$ref' => '#/components/schemas/LibraryProgress' } }
       end
 
-      response '400', 'the bot gave no `user_id`' do
+      response '400', 'the bot gave no `user_id`, or more than one was given (`invalid_user_id`)' do
         schema '$ref' => '#/components/schemas/Error'
       end
 

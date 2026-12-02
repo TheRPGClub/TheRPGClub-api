@@ -59,9 +59,9 @@ RSpec.describe "Library indexes", type: :request do
     end
 
     it "gives covers of counted games, the club's most completed first, then newest" do
-      create(:completion, user: create(:user), game: ico)
-      create(:completion, user: create(:user), game: ico)
-      create(:completion, user: member, game: fumito)
+      create(:completion, user: create(:user), game: ico, platform_id: ps2.platform_id)
+      create(:completion, user: create(:user), game: ico, platform_id: ps2.platform_id)
+      create(:completion, user: member, game: fumito, platform_id: ps2.platform_id)
 
       covers = browse("platforms").fetch("data").sole.fetch("covers")
 
@@ -76,6 +76,17 @@ RSpec.describe "Library indexes", type: :request do
 
       expect(covers.size).to eq(8)
       expect(covers.pluck("title")).not_to include("Ico")
+    end
+
+    it "ranks covers by current members' Completions on the Platform only" do
+      create(:completion, user: member, game: ico, platform_id: ps2.platform_id)
+      2.times { create(:completion, user: create(:user, server_left_at: 1.day.ago), game: okami) }
+      ps4 = create(:platform)
+      2.times { create(:completion, user: create(:user), game: fumito, platform_id: ps4.platform_id) }
+
+      covers = browse("platforms").fetch("data").sole.fetch("covers")
+
+      expect(covers.pluck("game_id")).to eq([ ico.game_id, okami.game_id, fumito.game_id ])
     end
   end
 
@@ -129,6 +140,15 @@ RSpec.describe "Library indexes", type: :request do
 
       expect(names(body)).to eq([ "Game Boy Advance", "Nintendo Switch 2" ])
       expect(body.fetch("meta")).to include("page" => 2, "pages" => 3, "count" => 5, "per" => 2)
+    end
+
+    it "leaves out a Platform holding only Add-ons" do
+      parent = game("Parent", year: 2000)
+      parent.update!(igdb_id: 9_100)
+      on(create(:platform, platform_name: "Add-on Shelf"), game("Expansion", year: 2001, parent: parent))
+
+      expect(names(browse("platforms"))).not_to include("Add-on Shelf")
+      expect(names(browse("platforms"))).to include("Nintendo Switch 2")
     end
 
     it "gives a Platform with only Upcoming games no years" do

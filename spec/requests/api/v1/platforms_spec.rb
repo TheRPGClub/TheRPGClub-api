@@ -89,10 +89,11 @@ RSpec.describe 'api/v1/platforms', type: :request do
   path '/api/v1/platforms/browse' do
     get 'Browse platforms (the /platforms index)' do
       tags 'Platforms'
-      description 'Every Platform with at least one GameDB game in its Library (GLOSSARY.md "Library"), as the ' \
-                  '/platforms index shows it: its games counted as on its page (out already, Add-ons aside), ' \
-                  'Upcoming games and Add-ons apart, the counted games\' first and latest years, and up to eight ' \
-                  'covers. Each tile has `progress` (the viewer\'s games completed on that Platform, strictly, of ' \
+      description 'Every Platform with at least one GameDB game other than an Add-on in its Library (GLOSSARY.md ' \
+                  '"Library"; an Upcoming one is enough), as the /platforms index shows it: its games counted as on ' \
+                  'its page (out already, Add-ons aside), Upcoming games and Add-ons apart, the counted games\' ' \
+                  'first and latest years, and up to eight covers (those the most current members completed on ' \
+                  'the Platform first, then newest). Each tile has `progress` (the viewer\'s games completed on that Platform, strictly, of ' \
                   'the total) only when the `library_progress` Feature is open to the signed-in member. Members ' \
                   'only, behind no Feature.'
       produces 'application/json'
@@ -155,7 +156,8 @@ RSpec.describe 'api/v1/platforms', type: :request do
       description 'The Games view of the Platform\'s Library (GLOSSARY.md "Library"): every GameDB game linked to ' \
                   'the Platform or with a Release on it, in date order, then the Upcoming games. A game\'s date is ' \
                   'its earliest Release on the Platform across regions, or with no Release there its first release ' \
-                  'date anywhere. TBA and future games are Upcoming; Add-ons sit under their parent. Members only, ' \
+                  'date anywhere; earliest by the end of each Release\'s period, so a vague Release never beats a ' \
+                  'precise one inside its period. TBA and future games are Upcoming; Add-ons sit under their parent. Members only, ' \
                   'behind no Feature.'
       produces 'application/json'
 
@@ -193,7 +195,7 @@ RSpec.describe 'api/v1/platforms', type: :request do
         schema type: :object, properties: { data: { '$ref' => '#/components/schemas/LibraryProgress' } }
       end
 
-      response '400', 'the bot gave no `user_id`' do
+      response '400', 'the bot gave no `user_id`, or more than one was given (`invalid_user_id`)' do
         schema '$ref' => '#/components/schemas/Error'
       end
 

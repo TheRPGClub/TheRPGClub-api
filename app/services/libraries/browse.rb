@@ -20,7 +20,11 @@ module Libraries
   # (Developed by default) and is listed only with one in that role.
   # `abbreviation` is IGDB's short Platform name, null for a Company.
   # `covers` is up to eight `{ game_id, title, cover_url }` of counted games
-  # with a cover: the most members completed first, then newest.
+  # with a cover: the most current members completed first (on a Platform,
+  # Completions recorded on it), then newest.
+  #
+  # A Library holding only Add-ons is not listed; one with only Upcoming
+  # games is.
   #
   # Sorts: `az` (name), `games` (most counted games), `year` (earliest first
   # year; a Library with only Upcoming games last). `letter` is A to Z, or
@@ -133,6 +137,7 @@ module Libraries
             (MAX(EXTRACT(YEAR FROM e.date)) FILTER (WHERE #{COUNTED}))::int AS latest_year
           FROM (#{entries(nil).sql}) e
           GROUP BY e.holder_id
+          HAVING COUNT(*) FILTER (WHERE NOT e.add_on) > 0
         ) stats ON stats.holder_id = #{qualified(@holder.id)}
       SQL
     end
@@ -165,23 +170,29 @@ module Libraries
       relation.where("#{initial} = ?", @letter)
     end
 
+    # Covers rank by how many current members completed the game, counted
+    # as Library Progress counts (Gamedb::ProgressTally): on a Platform only
+    # Game Completions recorded on it.
+    def on_holder_platform = @holder.kind == :platform ? "AND c.platform_id = e.holder_id" : ""
+
     def covers_for(ids)
       return {} if ids.empty?
 
       picks = ApplicationRecord.connection.select_rows(ApplicationRecord.sanitize_sql_array([ <<~SQL.squish, COVERS ]))
         WITH e AS (#{entries(ids).sql}),
         completed AS (
-          SELECT c.gamedb_game_id AS game_id, COUNT(DISTINCT c.user_id) AS members
-          FROM user_game_completions c
-          WHERE c.gamedb_game_id IN (SELECT game_id FROM e)
-          GROUP BY c.gamedb_game_id
+          SELECT e.holder_id, e.game_id, COUNT(DISTINCT c.user_id) AS members
+          FROM e
+          JOIN user_game_completions c ON c.gamedb_game_id = e.game_id #{on_holder_platform}
+          JOIN rpg_club_users u ON u.user_id = c.user_id AND u.server_left_at IS NULL
+          GROUP BY e.holder_id, e.game_id
         )
         SELECT holder_id, game_id FROM (
           SELECT e.holder_id, e.game_id,
             ROW_NUMBER() OVER (PARTITION BY e.holder_id
               ORDER BY COALESCE(completed.members, 0) DESC, e.date DESC, e.game_id DESC) AS place
           FROM e
-          LEFT JOIN completed ON completed.game_id = e.game_id
+          LEFT JOIN completed ON completed.holder_id = e.holder_id AND completed.game_id = e.game_id
           WHERE #{COUNTED}
             AND EXISTS (SELECT 1 FROM gamedb_game_images i WHERE i.game_id = e.game_id AND i.kind = 'cover')
         ) ranked
