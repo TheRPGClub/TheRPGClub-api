@@ -2577,6 +2577,44 @@ module OpenapiSchemas
         also_conquered_count: int,
         feature_key: str(enum: %w[franchise_progress])
       ),
+      # Library Progress, the community side (spec api#539, ticket api#543;
+      # Libraries::Community).
+      LibraryCommunityMeter: obj(
+        _description: "One member's meter on the Library: games completed of `total` (the Library's games out " \
+                      "already, Add-ons aside), and their Playtime on those games. On a Platform only Game " \
+                      "Completions and Playtime recorded on it count; on a Company any Game Completion and all " \
+                      "Playtime.",
+        done: int, total: int, playtime_minutes: int
+      ),
+      LibraryCommunityMember: obj(
+        user: ref("FranchiseProgressMemberUser"), meter: ref("LibraryCommunityMeter"),
+        _required: %w[user meter]
+      ),
+      LibraryCommunityGame: obj(
+        _description: "A game on the wall.",
+        _required: %w[game_id title cover_url date date_precision completed_by],
+        game_id: int, title: str, cover_url: str(nullable: true),
+        date: date(nullable: true).merge(description: "Its date in this Library, as the Games view gives it."),
+        date_precision: str(enum: GamedbRelease::DATE_PRECISIONS),
+        completed_by: { type: :array, items: str,
+                        description: "The current members who completed it (on this Platform, for a Platform), " \
+                                     "as user ids in leaderboard order." }
+      ),
+      LibraryCommunity: obj(
+        _required: %w[club members games],
+        club: obj(
+          _description: "How many of the Library's games at least one current member has completed (on this " \
+                        "Platform, for a Platform).",
+          done: int, total: int
+        ),
+        members: array_of("LibraryCommunityMember").merge(
+          description: "Every current member with a Game Completion or Playtime counted here, by games " \
+                       "completed, then Playtime, then user id."
+        ),
+        games: array_of("LibraryCommunityGame").merge(
+          description: "The Library's games out already, Add-ons aside, in the Games view's order."
+        )
+      ),
       # HiddenPlatformsController (spec api#421, ticket api#427). A member's
       # Hidden Platforms: the platforms they leave out of their own Release
       # Calendar and Upcoming Releases panel.

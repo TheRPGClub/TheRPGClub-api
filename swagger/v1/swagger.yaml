@@ -8118,6 +8118,101 @@ components:
         and `franchise_id` in the completions channel, with no pings, even when the
         Completion wasn't announced. Follows the `franchise_progress` Feature Flag.
         Everything the card shows is here, as it was when the Conquest was written.
+    LibraryCommunityMeter:
+      type: object
+      properties:
+        done:
+          type: integer
+        total:
+          type: integer
+        playtime_minutes:
+          type: integer
+      required:
+      - done
+      - total
+      - playtime_minutes
+      description: 'One member''s meter on the Library: games completed of `total`
+        (the Library''s games out already, Add-ons aside), and their Playtime on those
+        games. On a Platform only Game Completions and Playtime recorded on it count;
+        on a Company any Game Completion and all Playtime.'
+    LibraryCommunityMember:
+      type: object
+      properties:
+        user:
+          "$ref": "#/components/schemas/FranchiseProgressMemberUser"
+        meter:
+          "$ref": "#/components/schemas/LibraryCommunityMeter"
+      required:
+      - user
+      - meter
+    LibraryCommunityGame:
+      type: object
+      properties:
+        game_id:
+          type: integer
+        title:
+          type: string
+        cover_url:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: Its date in this Library, as the Games view gives it.
+        date_precision:
+          type: string
+          enum:
+          - day
+          - month
+          - quarter
+          - year
+          - tba
+        completed_by:
+          type: array
+          items:
+            type: string
+          description: The current members who completed it (on this Platform, for
+            a Platform), as user ids in leaderboard order.
+      required:
+      - game_id
+      - title
+      - cover_url
+      - date
+      - date_precision
+      - completed_by
+      description: A game on the wall.
+    LibraryCommunity:
+      type: object
+      properties:
+        club:
+          type: object
+          properties:
+            done:
+              type: integer
+            total:
+              type: integer
+          required:
+          - done
+          - total
+          description: How many of the Library's games at least one current member
+            has completed (on this Platform, for a Platform).
+        members:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryCommunityMember"
+          description: Every current member with a Game Completion or Playtime counted
+            here, by games completed, then Playtime, then user id.
+        games:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryCommunityGame"
+          description: The Library's games out already, Add-ons aside, in the Games
+            view's order.
+      required:
+      - club
+      - members
+      - games
     HiddenPlatform:
       type: object
       properties:
@@ -20380,6 +20475,7 @@ paths:
         - patch_notes
         - roadmap
         - themes
+        - library_progress
       description: The Feature key.
     patch:
       summary: Set a Feature's Feature Flag
@@ -28319,6 +28415,107 @@ paths:
                 "$ref": "#/components/schemas/Error"
         '404':
           description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/platforms/{id}/progress/members":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbPlatform id.
+    get:
+      summary: A Platform's Library Progress community
+      tags:
+      - Library Progress
+      description: 'Behind the `library_progress` Feature. The community side of Library
+        Progress: the club meter, the members leaderboard (current members with a
+        Game Completion or Playtime counted here, by games completed, then Playtime)
+        and the wall of who completed each game. Upcoming games and Add-ons are left
+        out. Each `user` carries their avatar (`discord_avatar` hash and the stored
+        `avatar_url` path). Not paginated. Platform counting is strict: only Game
+        Completions recorded on the Platform, and only Playtime attributable to it
+        (Manual Playtime on it, Provider figures whose platform resolves to it).'
+      responses:
+        '200':
+          description: community
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/LibraryCommunity"
+        '404':
+          description: unknown platform, or the Feature is not open to the caller
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/companies/{id}/progress/members":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbCompany id.
+    get:
+      summary: A Company's Library Progress community
+      tags:
+      - Library Progress
+      description: 'Behind the `library_progress` Feature. The community side of Library
+        Progress: the club meter, the members leaderboard (current members with a
+        Game Completion or Playtime counted here, by games completed, then Playtime)
+        and the wall of who completed each game. Upcoming games and Add-ons are left
+        out. Each `user` carries their avatar (`discord_avatar` hash and the stored
+        `avatar_url` path). Not paginated. Any Game Completion and all Playtime of
+        a game count, whatever the platform.'
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+          - developed
+          - published
+          default: developed
+        description: "`developed` (default), `published`, or `all` (each game once)."
+      responses:
+        '200':
+          description: community
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/LibraryCommunity"
+        '422':
+          description: unknown role (`invalid_role`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: unknown company, or the Feature is not open to the caller
           content:
             application/json:
               schema:

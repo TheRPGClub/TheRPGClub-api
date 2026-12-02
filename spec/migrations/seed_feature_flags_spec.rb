@@ -30,9 +30,9 @@ RSpec.describe SeedFeatureFlagsLive do
     migrate_up
 
     expect(Features.keys - seeded - %w[feedback]).to eq(%w[news_hub challenges release_calendar club_codex game_lists franchise_progress
-                                              goty_vote patch_notes roadmap themes])
+                                              goty_vote patch_notes roadmap themes library_progress])
     expect(FeatureFlag.where(key: %w[news_hub challenges release_calendar club_codex game_lists franchise_progress
-                                     goty_vote patch_notes roadmap themes])).to be_empty
+                                     goty_vote patch_notes roadmap themes library_progress])).to be_empty
     expect(Features.state("news_hub")).to eq("preview")
     expect(Features.state("release_calendar")).to eq("preview")
     expect(Features.state("club_codex")).to eq("preview")
