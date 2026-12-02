@@ -445,6 +445,169 @@ components:
       - other_add_ons
       description: Only GameDB games. Add-ons and Upcoming games are left out of every
         count.
+    LibraryProgressMeter:
+      type: object
+      properties:
+        done:
+          type: integer
+        total:
+          type: integer
+        playtime_minutes:
+          type: integer
+      required:
+      - done
+      - total
+      - playtime_minutes
+      description: Games completed of `total`, a game counted once, and the member's
+        Playtime on them, under the page's counting rule. `total` 0 is an empty meter.
+    LibraryProgressGenreMeter:
+      allOf:
+      - "$ref": "#/components/schemas/LibraryProgressMeter"
+      - type: object
+        properties:
+          genre_id:
+            type: integer
+          name:
+            type: string
+        required:
+        - genre_id
+        - name
+    LibraryProgressThemeMeter:
+      allOf:
+      - "$ref": "#/components/schemas/LibraryProgressMeter"
+      - type: object
+        properties:
+          theme_id:
+            type: integer
+          name:
+            type: string
+        required:
+        - theme_id
+        - name
+    LibraryProgressPlatform:
+      type: object
+      properties:
+        platform_id:
+          type: integer
+        name:
+          type: string
+        abbreviation:
+          type: string
+          nullable: true
+          description: IGDB's short name.
+      required:
+      - platform_id
+      - name
+      - abbreviation
+    LibraryProgressGame:
+      type: object
+      properties:
+        game_id:
+          type: integer
+        title:
+          type: string
+        cover_url:
+          type: string
+          nullable: true
+        release_year:
+          type: integer
+          description: The year of the game's date in this Library.
+        done:
+          type: boolean
+          description: Completed under the page's counting rule (on a Platform, a
+            Game Completion recording it).
+        completion_type:
+          type: string
+          nullable: true
+          enum:
+          - Completionist
+          - Main Story + Side Content
+          - Main Story
+          -
+          description: The most thorough of the member's counted Completions of it;
+            null when not done.
+        playtime_minutes:
+          type: integer
+          description: The member's Playtime counted here.
+        completed_elsewhere:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryProgressPlatform"
+          description: On a Platform, the other Platforms the member completed it
+            on when it isn't completed here ("beaten on PS5"); they add nothing here.
+            Always empty on a Company.
+      required:
+      - game_id
+      - title
+      - cover_url
+      - release_year
+      - done
+      - completion_type
+      - playtime_minutes
+      - completed_elsewhere
+    LibraryProgress:
+      type: object
+      properties:
+        user_id:
+          type: string
+        kind:
+          type: string
+          enum:
+          - platform
+          - company
+        id:
+          type: integer
+          description: The platform_id or company_id.
+        role:
+          type: string
+          nullable: true
+          enum:
+          - all
+          - developed
+          - published
+          -
+          description: The Company role counted; null on a Platform.
+        meters:
+          type: object
+          properties:
+            library:
+              "$ref": "#/components/schemas/LibraryProgressMeter"
+            genres:
+              type: array
+              items:
+                "$ref": "#/components/schemas/LibraryProgressGenreMeter"
+              description: One per genre of the games, biggest by game count first,
+                then by name. A game counts in each of its genres.
+            themes:
+              type: array
+              items:
+                "$ref": "#/components/schemas/LibraryProgressThemeMeter"
+              description: As `genres`, per theme.
+          required:
+          - library
+          - genres
+          - themes
+        without_platform:
+          type: integer
+          nullable: true
+          description: On a Platform, how many of the member's Game Completions of
+            these games have no platform recorded (each counts on no Platform). Null
+            on a Company.
+        games:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryProgressGame"
+          description: In the Library's date order.
+      required:
+      - user_id
+      - kind
+      - id
+      - role
+      - meters
+      - without_platform
+      - games
+      description: Only the games out already count; Upcoming games and Add-ons are
+        left out of every meter and of `games`.
     FranchiseTile:
       type: object
       properties:
@@ -17705,6 +17868,78 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+  "/api/v1/companies/{id}/library/progress":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbCompany id.
+    get:
+      summary: A member's Library Progress on a Company
+      tags:
+      - Library Progress
+      description: 'Behind the `library_progress` Feature. The member''s Library meter,
+        a meter per genre and per theme of the games of the chosen `role`, and each
+        game with its mark. Platform is ignored: any Game Completion and all Playtime
+        of a game count, so `without_platform` is null and `completed_elsewhere` always
+        empty. Upcoming games and Add-ons are left out. Any signed-in member reads
+        anyone''s.'
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+          - developed
+          - published
+          default: developed
+        description: "`developed` (default), `published`, or `all` (each game once)."
+      - name: user_id
+        in: query
+        schema:
+          type: string
+        required: false
+        description: The member; defaults to the signed-in member. The bot must give
+          it.
+      responses:
+        '200':
+          description: progress
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/LibraryProgress"
+        '400':
+          description: the bot gave no `user_id`
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '422':
+          description: unknown role (`invalid_role`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: unknown company or member, or the Feature is not open to the
+            caller
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/api/v1/completionator_import_items/{id}":
     parameters:
     - name: id
@@ -20380,6 +20615,7 @@ paths:
         - patch_notes
         - roadmap
         - themes
+        - library_progress
       description: The Feature key.
     patch:
       summary: Set a Feature's Feature Flag
@@ -33419,6 +33655,64 @@ paths:
                     "$ref": "#/components/schemas/Library"
         '404':
           description: platform not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/platforms/{id}/library/progress":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbPlatform id.
+    get:
+      summary: A member's Library Progress on a Platform
+      tags:
+      - Library Progress
+      description: 'Behind the `library_progress` Feature. The member''s Library meter,
+        a meter per genre and per theme of the Library''s games, and each game with
+        its mark. Counting is strict: a game is completed only when a Game Completion
+        of it records this Platform, and hours are only Playtime on it (Manual Playtime
+        entries on it, Provider figures whose platform resolves to it). `without_platform`
+        counts the member''s Completions of these games with no platform recorded,
+        and `completed_elsewhere` names the other Platforms a game not completed here
+        was completed on. Upcoming games and Add-ons are left out. Any signed-in member
+        reads anyone''s.'
+      parameters:
+      - name: user_id
+        in: query
+        schema:
+          type: string
+        required: false
+        description: The member; defaults to the signed-in member. The bot must give
+          it.
+      responses:
+        '200':
+          description: progress
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/LibraryProgress"
+        '400':
+          description: the bot gave no `user_id`
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: unknown platform or member, or the Feature is not open to the
+            caller
           content:
             application/json:
               schema:

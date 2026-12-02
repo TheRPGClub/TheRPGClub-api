@@ -134,4 +134,38 @@ RSpec.describe 'api/v1/platforms', type: :request do
       end
     end
   end
+
+  path '/api/v1/platforms/{id}/library/progress' do
+    parameter name: :id, in: :path, schema: { type: :string }, required: true, description: 'GamedbPlatform id.'
+
+    get "A member's Library Progress on a Platform" do
+      tags 'Library Progress'
+      description 'Behind the `library_progress` Feature. The member\'s Library meter, a meter per genre and per ' \
+                  'theme of the Library\'s games, and each game with its mark. Counting is strict: a game is ' \
+                  'completed only when a Game Completion of it records this Platform, and hours are only Playtime ' \
+                  'on it (Manual Playtime entries on it, Provider figures whose platform resolves to it). ' \
+                  '`without_platform` counts the member\'s Completions of these games with no platform recorded, ' \
+                  'and `completed_elsewhere` names the other Platforms a game not completed here was completed ' \
+                  'on. Upcoming games and Add-ons are left out. Any signed-in member reads anyone\'s.'
+      produces 'application/json'
+      parameter name: :user_id, in: :query, schema: { type: :string }, required: false,
+        description: 'The member; defaults to the signed-in member. The bot must give it.'
+
+      response '200', 'progress' do
+        schema type: :object, properties: { data: { '$ref' => '#/components/schemas/LibraryProgress' } }
+      end
+
+      response '400', 'the bot gave no `user_id`' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+
+      response '404', 'unknown platform or member, or the Feature is not open to the caller' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+
+      response '401', 'unauthenticated' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+    end
+  end
 end

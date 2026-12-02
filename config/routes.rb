@@ -85,6 +85,9 @@ Rails.application.routes.draw do
       # Each Platform's and Company's Library (spec api#539).
       resources :platforms, only: %i[index show create] do
         get "library", on: :member, to: "libraries#show", defaults: { library: "platform" }
+        # Library Progress (spec api#539): a member's meters, behind the
+        # `library_progress` Feature.
+        get "library/progress", on: :member, to: "library_progress#show", defaults: { library: "platform" }
       end
       resources :regions, only: %i[index show create]
       resources :genres, only: %i[index show create]
@@ -112,6 +115,7 @@ Rails.application.routes.draw do
       post "franchise_changes/:id/undo", to: "franchise_changes#undo", as: :undo_franchise_change
       resources :companies, only: %i[index show] do
         get "library", on: :member, to: "libraries#show", defaults: { library: "company" }
+        get "library/progress", on: :member, to: "library_progress#show", defaults: { library: "company" }
       end
       resources :engines, only: %i[index show create]
 

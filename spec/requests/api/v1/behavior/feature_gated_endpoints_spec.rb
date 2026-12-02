@@ -29,7 +29,10 @@ RSpec.describe "feature-gated endpoints", type: :request do
     "franchise_progress" => ->(_user) { "/api/v1/franchises/#{FactoryBot.create(:franchise).franchise_id}/progress/members" },
     "goty_vote" => ->(_user) { "/api/v1/goty_votes" },
     "patch_notes" => ->(_user) { "/api/v1/patches" },
-    "roadmap" => ->(_user) { "/api/v1/roadmap" }
+    "roadmap" => ->(_user) { "/api/v1/roadmap" },
+    "library_progress" => lambda { |user|
+      "/api/v1/platforms/#{FactoryBot.create(:platform).platform_id}/library/progress?user_id=#{user.user_id}"
+    }
   }
 
   # Features with no endpoint of their own to gate. Themes decides which
@@ -340,6 +343,7 @@ RSpec.describe "feature-gated endpoints", type: :request do
     "api/v1/companies" => nil,
     # Platform and Company Libraries (spec api#539): part of GameDB, ungated.
     "api/v1/libraries" => nil,
+    "api/v1/library_progress" => "library_progress",
     "api/v1/engines" => nil,
     "api/v1/threads" => nil,
     "api/v1/thread_game_links" => nil,
