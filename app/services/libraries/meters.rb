@@ -17,8 +17,9 @@ module Libraries
     end
 
     # `{ user_id, kind, id, role, meters: { library, genres, themes },
-    # without_platform, games }`. Each meter is `{ done, total,
-    # playtime_minutes }` (genre and theme meters add their `genre_id` or
+    # without_platform, games }`. Each meter is `{ done, played, total,
+    # playtime_minutes }`, `played` the games with Playtime counted here but
+    # no counted Game Completion (genre and theme meters add their `genre_id` or
     # `theme_id` and `name`). `without_platform` counts the member's
     # Completions of these games with no platform recorded, on a Platform
     # only (nil on a Company, where platform doesn't matter). Each game is
@@ -30,7 +31,7 @@ module Libraries
       user_id = user_id.to_s
       tally = Gamedb::ProgressTally.new(@library.game_ids, platform_id: @library.platform_id, user_ids: [ user_id ])
       { user_id: user_id, kind: @library.kind.to_s, id: @library.holder.id, role: @library.role,
-        meters: { library: tally.meter(user_id),
+        meters: { library: meter(tally, user_id),
                   genres: tag_meters(tally, user_id, GamedbGameGenre, :genre, :genre_id),
                   themes: tag_meters(tally, user_id, GamedbGameTheme, :theme, :theme_id) },
         without_platform: @library.platform? ? tally.without_platform(user_id) : nil,
@@ -39,8 +40,15 @@ module Libraries
 
     private
 
+    # `{ done, played, total, playtime_minutes }`: the tally's meter plus
+    # the games played but not completed under the page's rule.
+    def meter(tally, user_id, among: nil)
+      done, total, minutes = tally.meter(user_id, among: among).values_at(:done, :total, :playtime_minutes)
+      { done: done, played: tally.played(user_id, among: among), total: total, playtime_minutes: minutes }
+    end
+
     # A meter per genre (or theme) of the games, `{ genre_id, name, done,
-    # total, playtime_minutes }`: the biggest by game count first, then by
+    # played, total, playtime_minutes }`: the biggest by game count first, then by
     # name. A game counts in each of its own.
     def tag_meters(tally, user_id, join_model, association, column)
       return [] if tally.game_ids.empty?
@@ -49,7 +57,7 @@ module Libraries
       join_model.joins(association).where(game_id: tally.game_ids)
         .pluck("#{named}.#{column}", "#{named}.name", "#{join_model.table_name}.game_id")
         .group_by { |id, name, _game_id| [ id, name ] }
-        .map { |(id, name), rows| { column => id, name: name }.merge(tally.meter(user_id, among: rows.map(&:last))) }
+        .map { |(id, name), rows| { column => id, name: name }.merge(meter(tally, user_id, among: rows.map(&:last))) }
         .sort_by { |row| [ -row[:total], row[:name].to_s.downcase, row[column] ] }
     end
 

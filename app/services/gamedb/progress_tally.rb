@@ -25,6 +25,7 @@ module Gamedb
   #   tally = Gamedb::ProgressTally.new(ids, platform_id: ps2.platform_id)
   #   tally.meter(user_id)                # { done, total, playtime_minutes }
   #   tally.meter(user_id, among: rpgs)   # the same over some of the games
+  #   tally.played(user_id)               # played, not completed, here
   #   tally.leaderboard                   # [{ user, meter }], ranked
   #   tally.completers(game_id)           # who completed it
   #   tally.club_meter                    # { done, total }
@@ -67,6 +68,21 @@ module Gamedb
 
     # The member's counted Playtime on the game, in minutes.
     def minutes(user_id, game_id) = playtime.fetch([ user_id.to_s, game_id.to_i ], 0)
+
+    # The member's Playtime on the game attributable to one Platform,
+    # strictly, whatever this tally's own rule (the /platforms index, as
+    # `done_on?`).
+    def minutes_on(user_id, game_id, platform_id)
+      entry = ledger[[ user_id.to_s, game_id.to_i ]]
+      entry ? minutes_for(entry, platform_id.to_i) : 0
+    end
+
+    # How many of the games (or of `among`) the member has played but not
+    # completed under the rule: counted Playtime, no counted Game
+    # Completion ("played, not finished").
+    def played(user_id, among: nil)
+      among_ids(among).count { |id| !done?(user_id, id) && minutes(user_id, id).positive? }
+    end
 
     # `{ done, total, playtime_minutes }` over the games, or over those of
     # `among` that are in the tally (so Add-ons stay out of any subset).
@@ -168,20 +184,24 @@ module Gamedb
 
     # { [user_id, game_id] => minutes } the rule counts, pairs above 0 only.
     def playtime
-      @playtime ||= if game_ids.empty? || @user_ids&.empty?
+      @playtime ||= ledger.transform_values { |entry| platform_id ? minutes_for(entry, platform_id) : entry.total_minutes }
+        .select { |_pair, minutes| minutes.positive? }
+    end
+
+    # { [user_id, game_id] => Playtime::Ledger entry } for the games.
+    def ledger
+      @ledger ||= if game_ids.empty? || @user_ids&.empty?
         {}
       else
-        Playtime::Ledger.new(user_ids: @user_ids, game_ids: game_ids)
-          .to_h { |entry| [ [ entry.user_id, entry.game_id ], counted_minutes(entry) ] }
-          .select { |_pair, minutes| minutes.positive? }
+        Playtime::Ledger.new(user_ids: @user_ids, game_ids: game_ids).index_by { |entry| [ entry.user_id, entry.game_id ] }
       end
     end
 
-    def counted_minutes(entry)
-      return entry.total_minutes if platform_id.nil?
-
-      entry.manual_entries.select { |manual| manual.platform_id == platform_id }.sum(&:minutes) +
-        entry.provider_sets.select { |set| set.counted && set.platform_id == platform_id }.sum(&:minutes)
+    # An entry's Playtime attributable to one Platform: Manual entries on it
+    # and counted Provider figures that resolve to it.
+    def minutes_for(entry, on)
+      entry.manual_entries.select { |manual| manual.platform_id == on }.sum(&:minutes) +
+        entry.provider_sets.select { |set| set.counted && set.platform_id == on }.sum(&:minutes)
     end
   end
 end

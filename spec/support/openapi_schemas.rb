@@ -223,18 +223,20 @@ module OpenapiSchemas
           items: obj(_required: %w[game_id title cover_url], game_id: int, title: str, cover_url: str)
         },
         progress: obj(
-          _description: "The viewer's counted games completed of the total: on a Platform only Game Completions " \
+          _description: "The viewer's counted games completed of the total, and those played but not completed " \
+                        "(Playtime, no counted Game Completion): on a Platform only Game Completions and Playtime " \
                         "recorded on it, on a Company any. Present only for a signed-in member the " \
                         "`library_progress` Feature is open to.",
-          _required: %w[done total], done: int, total: int
+          _required: %w[done played total], done: int, played: int, total: int
         )
       ),
       # Library Progress, a member's meters (spec api#539, ticket api#542;
       # Libraries::Meters).
       LibraryProgressMeter: obj(
-        _description: "Games completed of `total`, a game counted once, and the member's Playtime on them, " \
-                      "under the page's counting rule. `total` 0 is an empty meter.",
-        done: int, total: int, playtime_minutes: int
+        _description: "Games completed of `total`, a game counted once, the games played but not completed " \
+                      "(`played`: Playtime counted here, no counted Game Completion), and the member's Playtime " \
+                      "on them, under the page's counting rule. `total` 0 is an empty meter.",
+        done: int, played: int, total: int, playtime_minutes: int
       ),
       LibraryProgressGenreMeter: extends("LibraryProgressMeter", required: %w[genre_id name],
         genre_id: int, name: str),

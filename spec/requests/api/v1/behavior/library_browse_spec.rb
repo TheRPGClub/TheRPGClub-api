@@ -260,12 +260,33 @@ RSpec.describe "Library indexes", type: :request do
       data = browse("platforms").fetch("data")
 
       expect(data.map { |row| row.values_at("name", "progress") }).to eq([
-        [ "PlayStation 2", { "done" => 1, "total" => 2 } ], [ "PlayStation 4", { "done" => 1, "total" => 1 } ]
+        [ "PlayStation 2", { "done" => 1, "played" => 0, "total" => 2 } ],
+        [ "PlayStation 4", { "done" => 1, "played" => 0, "total" => 1 } ]
       ])
     end
 
     it "counts any Completion on a Company" do
-      expect(browse("companies").fetch("data").sole).to include("progress" => { "done" => 2, "total" => 2 })
+      expect(browse("companies").fetch("data").sole)
+        .to include("progress" => { "done" => 2, "played" => 0, "total" => 2 })
+    end
+
+    it "counts games played but not completed, a Platform's strictly by Playtime on it" do
+      create(:manual_playtime, user: member, game: ffx, platform: ps2, minutes: 600)
+      create(:manual_playtime, user: member, game: ffx, platform: ps4, minutes: 60)
+      create(:manual_playtime, user: member, game: ffxii, platform: ps4, minutes: 60)
+      sly = game("Sly Cooper", year: 2002)
+      on(ps2, sly)
+      made(square, sly, "Developer")
+      create(:manual_playtime, user: member, game: sly, platform: nil, minutes: 30)
+
+      data = browse("platforms").fetch("data")
+
+      expect(data.map { |row| row.values_at("name", "progress") }).to eq([
+        [ "PlayStation 2", { "done" => 1, "played" => 1, "total" => 3 } ],
+        [ "PlayStation 4", { "done" => 1, "played" => 0, "total" => 1 } ]
+      ])
+      expect(browse("companies").fetch("data").sole)
+        .to include("progress" => { "done" => 2, "played" => 1, "total" => 3 })
     end
 
     it "leaves progress out when Library Progress isn't open to the viewer" do
@@ -273,7 +294,7 @@ RSpec.describe "Library indexes", type: :request do
 
       expect(browse("platforms").fetch("data")).to all(satisfy { |row| !row.key?("progress") })
       expect(browse("companies", as: create(:user, role_admin: true)).fetch("data").sole)
-        .to include("progress" => { "done" => 0, "total" => 2 })
+        .to include("progress" => { "done" => 0, "played" => 0, "total" => 2 })
     end
 
     it "leaves progress out for the bot, which has no viewer" do

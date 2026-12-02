@@ -10,7 +10,7 @@ module Libraries
   #   browse = Libraries::Browse.companies(role: "developed", sort: "az")
   #   page = browse.scope            # a relation to paginate
   #   browse.rows(page)              # the tiles
-  #   browse.progress(rows, user_id) # the viewer's { done, total } per tile
+  #   browse.progress(rows, user_id) # the viewer's { done, played, total } per tile
   #
   # Each row: `{ id, name, abbreviation, games_count, upcoming_count,
   # add_ons_count, first_year, latest_year, covers }`, counted as the Games
@@ -93,9 +93,10 @@ module Libraries
     end
 
     # The member's Library Progress on each tile, as Library Progress counts
-    # it (Gamedb::ProgressTally): `{ id => { done, total } }` over the counted
-    # games. On a Platform only Game Completions recorded on it count; on a
-    # Company any Game Completion does.
+    # it (Gamedb::ProgressTally): `{ id => { done, played, total } }` over
+    # the counted games, `played` those with Playtime but no counted Game
+    # Completion. On a Platform only Game Completions and Playtime recorded
+    # on it count; on a Company any Game Completion and all Playtime do.
     def progress(ids, user_id)
       return {} if ids.empty?
 
@@ -103,7 +104,8 @@ module Libraries
       tally = Gamedb::ProgressTally.new(games.values.flatten.map(&:game_id), user_ids: [ user_id ])
       ids.index_with do |id|
         held = games.fetch(id, [])
-        { done: held.count { |entry| done?(tally, user_id, entry) }, total: held.size }
+        done, rest = held.partition { |entry| done?(tally, user_id, entry) }
+        { done: done.size, played: rest.count { |entry| minutes(tally, user_id, entry).positive? }, total: held.size }
       end
     end
 
@@ -120,6 +122,12 @@ module Libraries
       return tally.done?(user_id, entry.game_id) if @holder.kind == :company
 
       tally.done_on?(user_id, entry.game_id, entry.holder_id)
+    end
+
+    def minutes(tally, user_id, entry)
+      return tally.minutes(user_id, entry.game_id) if @holder.kind == :company
+
+      tally.minutes_on(user_id, entry.game_id, entry.holder_id)
     end
 
     def table = @holder.model.table_name
