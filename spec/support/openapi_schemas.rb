@@ -202,6 +202,58 @@ module OpenapiSchemas
           description: "Add-ons whose parent game isn't in this Library."
         )
       ),
+      # Library Progress, a member's meters (spec api#539, ticket api#542;
+      # Libraries::Meters).
+      LibraryProgressMeter: obj(
+        _description: "Games completed of `total`, a game counted once, and the member's Playtime on them, " \
+                      "under the page's counting rule. `total` 0 is an empty meter.",
+        done: int, total: int, playtime_minutes: int
+      ),
+      LibraryProgressGenreMeter: extends("LibraryProgressMeter", required: %w[genre_id name],
+        genre_id: int, name: str),
+      LibraryProgressThemeMeter: extends("LibraryProgressMeter", required: %w[theme_id name],
+        theme_id: int, name: str),
+      LibraryProgressPlatform: obj(
+        platform_id: int, name: str, abbreviation: str(nullable: true).merge(description: "IGDB's short name."),
+        _required: %w[platform_id name abbreviation]
+      ),
+      LibraryProgressGame: obj(
+        game_id: int, title: str, cover_url: str(nullable: true),
+        release_year: int.merge(description: "The year of the game's date in this Library."),
+        done: bool.merge(description: "Completed under the page's counting rule (on a Platform, a Game " \
+                                      "Completion recording it)."),
+        completion_type: str(nullable: true, enum: [ *Gamedb::ProgressTally::COMPLETION_TYPES, nil ],
+          description: "The most thorough of the member's counted Completions of it; null when not done."),
+        playtime_minutes: int.merge(description: "The member's Playtime counted here."),
+        completed_elsewhere: array_of("LibraryProgressPlatform").merge(
+          description: "On a Platform, the other Platforms the member completed it on when it isn't completed " \
+                       "here (\"beaten on PS5\"); they add nothing here. Always empty on a Company."
+        ),
+        _required: %w[game_id title cover_url release_year done completion_type playtime_minutes completed_elsewhere]
+      ),
+      LibraryProgress: obj(
+        _description: "Only the games out already count; Upcoming games and Add-ons are left out of every meter " \
+                      "and of `games`.",
+        user_id: str, kind: str(enum: %w[platform company]),
+        id: int.merge(description: "The platform_id or company_id."),
+        role: str(nullable: true, enum: [ *Libraries::Entries::ROLES.keys, nil ],
+          description: "The Company role counted; null on a Platform."),
+        meters: obj(
+          library: ref("LibraryProgressMeter"),
+          genres: array_of("LibraryProgressGenreMeter").merge(
+            description: "One per genre of the games, biggest by game count first, then by name. A game counts " \
+                         "in each of its genres."
+          ),
+          themes: array_of("LibraryProgressThemeMeter").merge(description: "As `genres`, per theme."),
+          _required: %w[library genres themes]
+        ),
+        without_platform: int(nullable: true).merge(
+          description: "On a Platform, how many of the member's Game Completions of these games have no platform " \
+                       "recorded (each counts on no Platform). Null on a Company."
+        ),
+        games: array_of("LibraryProgressGame").merge(description: "In the Library's date order."),
+        _required: %w[user_id kind id role meters without_platform games]
+      ),
       # A Franchise on the /franchises index (spec api#487, ticket api#488).
       FranchiseTile: obj(
         _required: %w[franchise_id name games_count mainline_count spin_off_count add_on_count club_plays covers],
