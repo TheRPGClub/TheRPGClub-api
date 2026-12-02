@@ -249,6 +249,202 @@ components:
         required:
         - games
         - viewer
+    LibraryGenre:
+      type: object
+      properties:
+        genre_id:
+          type: integer
+        name:
+          type: string
+      required:
+      - genre_id
+      - name
+    LibraryTheme:
+      type: object
+      properties:
+        theme_id:
+          type: integer
+        name:
+          type: string
+      required:
+      - theme_id
+      - name
+    LibraryAddOn:
+      type: object
+      properties:
+        game_id:
+          type: integer
+        title:
+          type: string
+        cover_url:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: The Add-on's date in this Library, as for a game.
+        date_precision:
+          type: string
+          enum:
+          - day
+          - month
+          - quarter
+          - year
+          - tba
+        genres:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryGenre"
+        themes:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryTheme"
+        upcoming:
+          type: boolean
+          description: TBA, or its date's period ends after today.
+      required:
+      - game_id
+      - title
+      - cover_url
+      - date
+      - date_precision
+      - genres
+      - themes
+      - upcoming
+      description: An Add-on in the Library, never counted.
+    LibraryGame:
+      type: object
+      properties:
+        game_id:
+          type: integer
+        title:
+          type: string
+        cover_url:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: On a Platform, the game's earliest Release there across regions
+            (TBA when its Releases there are all TBA), or with no Release there its
+            first release date anywhere; on a Company, its first release date anywhere
+            (its earliest dated Release, else IGDB's first release date). The first
+            day of a vague Date Precision's period; null for TBA.
+        date_precision:
+          type: string
+          enum:
+          - day
+          - month
+          - quarter
+          - year
+          - tba
+        genres:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryGenre"
+          description: By name.
+        themes:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryTheme"
+          description: By name.
+        add_ons:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryAddOn"
+          description: Its Add-ons in this Library, oldest first.
+      required:
+      - game_id
+      - title
+      - cover_url
+      - date
+      - date_precision
+      - genres
+      - themes
+      - add_ons
+      description: A game in a Library.
+    LibraryOtherAddOn:
+      allOf:
+      - "$ref": "#/components/schemas/LibraryAddOn"
+      - type: object
+        properties:
+          parent_game_name:
+            type: string
+            nullable: true
+            description: The parent game, as IGDB names it.
+        required:
+        - parent_game_name
+    Library:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - platform
+          - company
+        id:
+          type: integer
+          description: The platform_id or company_id.
+        name:
+          type: string
+        role:
+          type: string
+          nullable: true
+          enum:
+          - all
+          - developed
+          - published
+          -
+          description: The Company role shown; null on a Platform.
+        games_count:
+          type: integer
+          description: The games out already, Add-ons aside.
+        upcoming_count:
+          type: integer
+        add_ons_count:
+          type: integer
+        first_year:
+          type: integer
+          nullable: true
+          description: The earliest year among the counted games.
+        latest_year:
+          type: integer
+          nullable: true
+          description: The latest year among the counted games.
+        games:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryGame"
+          description: 'Out already: by date, then the more precise Date Precision,
+            then title.'
+        upcoming:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryGame"
+          description: TBA or a date whose period ends after today, in the same order,
+            TBA last.
+        other_add_ons:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryOtherAddOn"
+          description: Add-ons whose parent game isn't in this Library.
+      required:
+      - kind
+      - id
+      - name
+      - role
+      - games_count
+      - upcoming_count
+      - add_ons_count
+      - first_year
+      - latest_year
+      - games
+      - upcoming
+      - other_add_ons
+      description: Only GameDB games. Add-ons and Upcoming games are left out of every
+        count.
     FranchiseTile:
       type: object
       properties:
@@ -17452,6 +17648,63 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+  "/api/v1/companies/{id}/library":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbCompany id.
+    get:
+      summary: A Company's Library
+      tags:
+      - Companies
+      description: 'The Games view of the Company''s Library (GLOSSARY.md "Library"):
+        the GameDB games it developed, published or both (`role`), in date order by
+        each game''s first release date anywhere, then the Upcoming games. TBA and
+        future games are Upcoming; Add-ons sit under their parent. Members only, behind
+        no Feature.'
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+          - developed
+          - published
+          default: developed
+        description: "`developed` (default), `published`, or `all` (each game once)."
+      responses:
+        '200':
+          description: library
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Library"
+        '422':
+          description: unknown role (`invalid_role`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: company not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/api/v1/completionator_import_items/{id}":
     parameters:
     - name: id
@@ -33124,6 +33377,46 @@ paths:
                 properties:
                   data:
                     "$ref": "#/components/schemas/PlatformDetail"
+        '404':
+          description: platform not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/platforms/{id}/library":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbPlatform id.
+    get:
+      summary: A Platform's Library
+      tags:
+      - Platforms
+      description: 'The Games view of the Platform''s Library (GLOSSARY.md "Library"):
+        every GameDB game linked to the Platform or with a Release on it, in date
+        order, then the Upcoming games. A game''s date is its earliest Release on
+        the Platform across regions, or with no Release there its first release date
+        anywhere. TBA and future games are Upcoming; Add-ons sit under their parent.
+        Members only, behind no Feature.'
+      responses:
+        '200':
+          description: library
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Library"
         '404':
           description: platform not found
           content:

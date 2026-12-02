@@ -50,4 +50,36 @@ RSpec.describe 'api/v1/companies', type: :request do
       end
     end
   end
+
+  path '/api/v1/companies/{id}/library' do
+    parameter name: :id, in: :path, schema: { type: :string }, required: true, description: 'GamedbCompany id.'
+
+    get "A Company's Library" do
+      tags 'Companies'
+      description 'The Games view of the Company\'s Library (GLOSSARY.md "Library"): the GameDB games it developed, ' \
+                  'published or both (`role`), in date order by each game\'s first release date anywhere, then the ' \
+                  'Upcoming games. TBA and future games are Upcoming; Add-ons sit under their parent. Members only, ' \
+                  'behind no Feature.'
+      produces 'application/json'
+      parameter name: :role, in: :query, required: false,
+        schema: { type: :string, enum: %w[all developed published], default: 'developed' },
+        description: '`developed` (default), `published`, or `all` (each game once).'
+
+      response '200', 'library' do
+        schema type: :object, properties: { data: { '$ref' => '#/components/schemas/Library' } }
+      end
+
+      response '422', 'unknown role (`invalid_role`)' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+
+      response '404', 'company not found' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+
+      response '401', 'unauthenticated' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+    end
+  end
 end

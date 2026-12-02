@@ -149,6 +149,59 @@ module OpenapiSchemas
           can_edit: bool.merge(description: "Regulars and above: link, unlink, Mainline, create."),
           can_admin: bool.merge(description: "Admins and above.")
         )),
+      # A Platform's or Company's Library, the Games view (spec api#539,
+      # ticket api#541; Libraries::GamesView).
+      LibraryGenre: obj(genre_id: int, name: str),
+      LibraryTheme: obj(theme_id: int, name: str),
+      LibraryAddOn: obj(
+        _description: "An Add-on in the Library, never counted.",
+        _required: %w[game_id title cover_url date date_precision genres themes upcoming],
+        game_id: int, title: str, cover_url: str(nullable: true),
+        date: date(nullable: true).merge(description: "The Add-on's date in this Library, as for a game."),
+        date_precision: str(enum: GamedbRelease::DATE_PRECISIONS),
+        genres: array_of("LibraryGenre"), themes: array_of("LibraryTheme"),
+        upcoming: bool.merge(description: "TBA, or its date's period ends after today.")
+      ),
+      LibraryGame: obj(
+        _description: "A game in a Library.",
+        _required: %w[game_id title cover_url date date_precision genres themes add_ons],
+        game_id: int, title: str, cover_url: str(nullable: true),
+        date: date(nullable: true).merge(
+          description: "On a Platform, the game's earliest Release there across regions (TBA when its Releases " \
+                       "there are all TBA), or with no Release there its first release date anywhere; on a " \
+                       "Company, its first release date anywhere (its earliest dated Release, else IGDB's first " \
+                       "release date). The first day of a vague Date Precision's period; null for TBA."
+        ),
+        date_precision: str(enum: GamedbRelease::DATE_PRECISIONS),
+        genres: array_of("LibraryGenre").merge(description: "By name."),
+        themes: array_of("LibraryTheme").merge(description: "By name."),
+        add_ons: array_of("LibraryAddOn").merge(description: "Its Add-ons in this Library, oldest first.")
+      ),
+      LibraryOtherAddOn: extends("LibraryAddOn", required: %w[parent_game_name],
+        parent_game_name: str(nullable: true).merge(description: "The parent game, as IGDB names it.")),
+      Library: obj(
+        _description: "Only GameDB games. Add-ons and Upcoming games are left out of every count.",
+        _required: %w[kind id name role games_count upcoming_count add_ons_count first_year latest_year games
+                      upcoming other_add_ons],
+        kind: str(enum: %w[platform company]),
+        id: int.merge(description: "The platform_id or company_id."),
+        name: str,
+        role: str(nullable: true, enum: [ *Libraries::Entries::ROLES.keys, nil ],
+          description: "The Company role shown; null on a Platform."),
+        games_count: int.merge(description: "The games out already, Add-ons aside."),
+        upcoming_count: int, add_ons_count: int,
+        first_year: int(nullable: true).merge(description: "The earliest year among the counted games."),
+        latest_year: int(nullable: true).merge(description: "The latest year among the counted games."),
+        games: array_of("LibraryGame").merge(
+          description: "Out already: by date, then the more precise Date Precision, then title."
+        ),
+        upcoming: array_of("LibraryGame").merge(
+          description: "TBA or a date whose period ends after today, in the same order, TBA last."
+        ),
+        other_add_ons: array_of("LibraryOtherAddOn").merge(
+          description: "Add-ons whose parent game isn't in this Library."
+        )
+      ),
       # A Franchise on the /franchises index (spec api#487, ticket api#488).
       FranchiseTile: obj(
         _required: %w[franchise_id name games_count mainline_count spin_off_count add_on_count club_plays covers],
