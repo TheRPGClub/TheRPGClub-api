@@ -36,7 +36,7 @@ RSpec.describe 'api/v1/companies', type: :request do
       description 'Every Company with at least one GameDB game of the `role` in its Library (GLOSSARY.md ' \
                   '"Library"), as the /companies index shows it: its games of that role counted as on its page ' \
                   '(out already, Add-ons aside), Upcoming games and Add-ons apart, the counted games\' first and ' \
-                  'latest years, and up to three covers. Each tile has `progress` (the viewer\'s games completed, ' \
+                  'latest years, and up to eight covers. Each tile has `progress` (the viewer\'s games completed, ' \
                   'any Game Completion, of the total) only when the `library_progress` Feature is open to the ' \
                   'signed-in member. Members only, behind no Feature.'
       produces 'application/json'

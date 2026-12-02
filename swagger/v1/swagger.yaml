@@ -475,9 +475,9 @@ components:
           description: The latest year among the counted games.
         covers:
           type: array
-          maxItems: 3
-          description: 'Counted games with a cover: the most members completed first,
-            then newest.'
+          maxItems: 8
+          description: 'Up to eight counted games with a cover (the tile''s 4x2 grid):
+            the most members completed first, then newest.'
           items:
             type: object
             properties:
@@ -17953,7 +17953,7 @@ paths:
         Library (GLOSSARY.md "Library"), as the /companies index shows it: its games
         of that role counted as on its page (out already, Add-ons aside), Upcoming
         games and Add-ons apart, the counted games'' first and latest years, and up
-        to three covers. Each tile has `progress` (the viewer''s games completed,
+        to eight covers. Each tile has `progress` (the viewer''s games completed,
         any Game Completion, of the total) only when the `library_progress` Feature
         is open to the signed-in member. Members only, behind no Feature.'
       parameters:
@@ -33986,7 +33986,7 @@ paths:
       description: 'Every Platform with at least one GameDB game in its Library (GLOSSARY.md
         "Library"), as the /platforms index shows it: its games counted as on its
         page (out already, Add-ons aside), Upcoming games and Add-ons apart, the counted
-        games'' first and latest years, and up to three covers. Each tile has `progress`
+        games'' first and latest years, and up to eight covers. Each tile has `progress`
         (the viewer''s games completed on that Platform, strictly, of the total) only
         when the `library_progress` Feature is open to the signed-in member. Members
         only, behind no Feature.'

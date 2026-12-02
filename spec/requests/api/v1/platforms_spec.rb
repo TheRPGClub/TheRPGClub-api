@@ -91,7 +91,7 @@ RSpec.describe 'api/v1/platforms', type: :request do
       tags 'Platforms'
       description 'Every Platform with at least one GameDB game in its Library (GLOSSARY.md "Library"), as the ' \
                   '/platforms index shows it: its games counted as on its page (out already, Add-ons aside), ' \
-                  'Upcoming games and Add-ons apart, the counted games\' first and latest years, and up to three ' \
+                  'Upcoming games and Add-ons apart, the counted games\' first and latest years, and up to eight ' \
                   'covers. Each tile has `progress` (the viewer\'s games completed on that Platform, strictly, of ' \
                   'the total) only when the `library_progress` Feature is open to the signed-in member. Members ' \
                   'only, behind no Feature.'
