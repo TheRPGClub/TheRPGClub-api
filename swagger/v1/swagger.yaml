@@ -17963,7 +17963,7 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
-  "/api/v1/companies/{id}/library/progress":
+  "/api/v1/companies/{id}/progress":
     parameters:
     - name: id
       in: path
@@ -33861,7 +33861,7 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
-  "/api/v1/platforms/{id}/library/progress":
+  "/api/v1/platforms/{id}/progress":
     parameters:
     - name: id
       in: path

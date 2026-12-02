@@ -30,7 +30,7 @@ RSpec.describe "Library Progress meters", type: :request do
   end
 
   def progress(platform = ps2, user_id: nil, as: member)
-    get "/api/v1/platforms/#{platform.platform_id}/library/progress", params: { user_id: user_id }.compact,
+    get "/api/v1/platforms/#{platform.platform_id}/progress", params: { user_id: user_id }.compact,
       headers: auth_headers_for(as)
     expect(response).to have_http_status(:ok)
     json.fetch("data")
@@ -38,7 +38,7 @@ RSpec.describe "Library Progress meters", type: :request do
 
   def game_row(data, game) = data.fetch("games").find { |row| row["game_id"] == game.game_id }
 
-  describe "GET /platforms/:id/library/progress" do
+  describe "GET /platforms/:id/progress" do
     before { on(ps2, okami, shadow) }
 
     it "counts only Game Completions and Playtime recorded on the Platform" do
@@ -148,7 +148,7 @@ RSpec.describe "Library Progress meters", type: :request do
       expect(progress.dig("meters", "library")).to eq(meter(0, 2, 0))
     end
   end
-  describe "GET /companies/:id/library/progress" do
+  describe "GET /companies/:id/progress" do
     let(:clover) { create(:company, name: "Clover Studio") }
     let(:capcom) { create(:company, name: "Capcom") }
     let(:viewtiful) { create(:game, title: "Viewtiful Joe", initial_release_date: Time.utc(2003, 6, 26)) }
@@ -162,7 +162,7 @@ RSpec.describe "Library Progress meters", type: :request do
     end
 
     def company_progress(company, role: nil, as: member)
-      get "/api/v1/companies/#{company.company_id}/library/progress", params: { role: role }.compact,
+      get "/api/v1/companies/#{company.company_id}/progress", params: { role: role }.compact,
         headers: auth_headers_for(as)
       expect(response).to have_http_status(:ok)
       json.fetch("data")
@@ -196,7 +196,7 @@ RSpec.describe "Library Progress meters", type: :request do
     end
 
     it "refuses an unknown role" do
-      get "/api/v1/companies/#{capcom.company_id}/library/progress", params: { role: "ported" },
+      get "/api/v1/companies/#{capcom.company_id}/progress", params: { role: "ported" },
         headers: auth_headers_for(member)
 
       expect(response).to have_http_status(:unprocessable_content)
@@ -217,26 +217,26 @@ RSpec.describe "Library Progress meters", type: :request do
     end
 
     it "404s for an unknown member, Platform or Company" do
-      get "/api/v1/platforms/#{ps2.platform_id}/library/progress", params: { user_id: "1" },
+      get "/api/v1/platforms/#{ps2.platform_id}/progress", params: { user_id: "1" },
         headers: auth_headers_for(member)
       expect(response).to have_http_status(:not_found)
-      get "/api/v1/platforms/999999999/library/progress", headers: auth_headers_for(member)
+      get "/api/v1/platforms/999999999/progress", headers: auth_headers_for(member)
       expect(response).to have_http_status(:not_found)
-      get "/api/v1/companies/999999999/library/progress", headers: auth_headers_for(member)
+      get "/api/v1/companies/999999999/progress", headers: auth_headers_for(member)
       expect(response).to have_http_status(:not_found)
     end
 
     it "needs the bot to name the member" do
-      get "/api/v1/platforms/#{ps2.platform_id}/library/progress", headers: service_headers
+      get "/api/v1/platforms/#{ps2.platform_id}/progress", headers: service_headers
       expect(response).to have_http_status(:bad_request)
 
-      get "/api/v1/platforms/#{ps2.platform_id}/library/progress", params: { user_id: other.user_id },
+      get "/api/v1/platforms/#{ps2.platform_id}/progress", params: { user_id: other.user_id },
         headers: service_headers
       expect(response).to have_http_status(:ok)
     end
 
     it "requires authentication" do
-      get "/api/v1/platforms/#{ps2.platform_id}/library/progress"
+      get "/api/v1/platforms/#{ps2.platform_id}/progress"
 
       expect(response).to have_http_status(:unauthorized)
     end
@@ -246,7 +246,7 @@ RSpec.describe "Library Progress meters", type: :request do
       admin = create(:user, role_admin: true)
 
       [ member, admin ].each do |user|
-        get "/api/v1/platforms/#{ps2.platform_id}/library/progress", headers: auth_headers_for(user)
+        get "/api/v1/platforms/#{ps2.platform_id}/progress", headers: auth_headers_for(user)
         expect(response).to have_http_status(:not_found)
         expect(json).to eq("error" => "not_found")
       end
@@ -255,7 +255,7 @@ RSpec.describe "Library Progress meters", type: :request do
     it "answers only staff in Preview" do
       set_feature_flag("library_progress", "preview")
 
-      get "/api/v1/companies/#{create(:company).company_id}/library/progress", headers: auth_headers_for(member)
+      get "/api/v1/companies/#{create(:company).company_id}/progress", headers: auth_headers_for(member)
       expect(response).to have_http_status(:not_found)
       expect(progress(as: create(:user, role_admin: true), user_id: other.user_id).dig("meters", "library"))
         .to eq(meter(1, 1, 0))

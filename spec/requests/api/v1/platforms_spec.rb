@@ -135,7 +135,7 @@ RSpec.describe 'api/v1/platforms', type: :request do
     end
   end
 
-  path '/api/v1/platforms/{id}/library/progress' do
+  path '/api/v1/platforms/{id}/progress' do
     parameter name: :id, in: :path, schema: { type: :string }, required: true, description: 'GamedbPlatform id.'
 
     get "A member's Library Progress on a Platform" do

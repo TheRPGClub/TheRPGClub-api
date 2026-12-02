@@ -88,7 +88,7 @@ Rails.application.routes.draw do
         # Library Progress (spec api#539), behind the `library_progress`
         # Feature: a member's meters (ticket api#542) and the community side
         # (ticket api#543).
-        get "library/progress", on: :member, to: "library_progress#show", defaults: { library: "platform" }
+        get "progress", on: :member, to: "library_progress#show", defaults: { library: "platform" }
         get "progress/members", on: :member, to: "library_progress_members#show", defaults: { library: "platform" }
       end
       resources :regions, only: %i[index show create]
@@ -120,7 +120,7 @@ Rails.application.routes.draw do
         # Library Progress (spec api#539), behind the `library_progress`
         # Feature: a member's meters (ticket api#542) and the community side
         # (ticket api#543).
-        get "library/progress", on: :member, to: "library_progress#show", defaults: { library: "company" }
+        get "progress", on: :member, to: "library_progress#show", defaults: { library: "company" }
         get "progress/members", on: :member, to: "library_progress_members#show", defaults: { library: "company" }
       end
       resources :engines, only: %i[index show create]

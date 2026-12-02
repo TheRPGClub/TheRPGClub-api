@@ -83,7 +83,7 @@ RSpec.describe 'api/v1/companies', type: :request do
     end
   end
 
-  path '/api/v1/companies/{id}/library/progress' do
+  path '/api/v1/companies/{id}/progress' do
     parameter name: :id, in: :path, schema: { type: :string }, required: true, description: 'GamedbCompany id.'
 
     get "A member's Library Progress on a Company" do

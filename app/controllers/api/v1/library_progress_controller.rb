@@ -10,8 +10,8 @@ module Api
 
       include LibraryLookup
 
-      # GET /api/v1/platforms/:id/library/progress?user_id=
-      # GET /api/v1/companies/:id/library/progress?role=&user_id=
+      # GET /api/v1/platforms/:id/progress?user_id=
+      # GET /api/v1/companies/:id/progress?role=&user_id=
       #
       # A member's meters (Libraries::Meters; ticket api#542). `user_id`
       # defaults to the signed-in member; the bot must name one (400). 404
