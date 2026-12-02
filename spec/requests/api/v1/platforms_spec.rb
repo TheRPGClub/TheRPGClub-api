@@ -108,4 +108,30 @@ RSpec.describe 'api/v1/platforms', type: :request do
       end
     end
   end
+
+  path '/api/v1/platforms/{id}/library' do
+    parameter name: :id, in: :path, schema: { type: :string }, required: true, description: 'GamedbPlatform id.'
+
+    get "A Platform's Library" do
+      tags 'Platforms'
+      description 'The Games view of the Platform\'s Library (GLOSSARY.md "Library"): every GameDB game linked to ' \
+                  'the Platform or with a Release on it, in date order, then the Upcoming games. A game\'s date is ' \
+                  'its earliest Release on the Platform across regions, or with no Release there its first release ' \
+                  'date anywhere. TBA and future games are Upcoming; Add-ons sit under their parent. Members only, ' \
+                  'behind no Feature.'
+      produces 'application/json'
+
+      response '200', 'library' do
+        schema type: :object, properties: { data: { '$ref' => '#/components/schemas/Library' } }
+      end
+
+      response '404', 'platform not found' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+
+      response '401', 'unauthenticated' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+    end
+  end
 end

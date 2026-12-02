@@ -338,6 +338,8 @@ RSpec.describe "feature-gated endpoints", type: :request do
     "api/v1/franchise_changes" => nil,
     "api/v1/franchise_suggestions" => nil,
     "api/v1/companies" => nil,
+    # Platform and Company Libraries (spec api#539): part of GameDB, ungated.
+    "api/v1/libraries" => nil,
     "api/v1/engines" => nil,
     "api/v1/threads" => nil,
     "api/v1/thread_game_links" => nil,

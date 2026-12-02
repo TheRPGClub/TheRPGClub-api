@@ -1360,6 +1360,24 @@ RSpec.describe "api/v1/games behavior", type: :request do
       expect(data.fetch("companies")).to eq([])
     end
 
+    it "carries the Platform and Company ids their Library pages link by" do
+      game = create(:game)
+      platform = create(:platform)
+      company = create(:company)
+      create(:game_platform, game: game, platform: platform)
+      create(:release, game: game, platform: platform, release_date: Date.new(2020, 3, 3))
+      GamedbGameCompany.create!(game: game, company: company, role: "Developer")
+
+      get "/api/v1/games/#{game.game_id}/relations", headers: auth_headers_for(create(:user))
+
+      data = json.fetch("data")
+      expect(data.fetch("platforms")).to contain_exactly(hash_including("platform_id" => platform.platform_id))
+      expect(data.fetch("releases")).to contain_exactly(hash_including("platform_id" => platform.platform_id))
+      expect(data.fetch("companies")).to contain_exactly(
+        hash_including("company_id" => company.company_id, "name" => company.name, "role" => "Developer")
+      )
+    end
+
     it "404s for an unknown game" do
       get "/api/v1/games/999999999/relations", headers: service_headers
 

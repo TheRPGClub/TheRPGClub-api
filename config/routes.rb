@@ -82,7 +82,10 @@ Rails.application.routes.draw do
       get "achievements/feed", to: "achievements#feed"
       resources :achievement_sets, only: %i[show update]
 
-      resources :platforms, only: %i[index show create]
+      # Each Platform's and Company's Library (spec api#539).
+      resources :platforms, only: %i[index show create] do
+        get "library", on: :member, to: "libraries#show", defaults: { library: "platform" }
+      end
       resources :regions, only: %i[index show create]
       resources :genres, only: %i[index show create]
       resources :themes, only: %i[index show create]
@@ -107,7 +110,9 @@ Rails.application.routes.draw do
         end
       end
       post "franchise_changes/:id/undo", to: "franchise_changes#undo", as: :undo_franchise_change
-      resources :companies, only: %i[index show]
+      resources :companies, only: %i[index show] do
+        get "library", on: :member, to: "libraries#show", defaults: { library: "company" }
+      end
       resources :engines, only: %i[index show create]
 
       resources :users, param: :user_id, only: %i[index show update] do
