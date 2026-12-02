@@ -191,6 +191,18 @@ _Avoid_: DLC (as the general term), expansion (as the general term)
 A game in a Franchise that is neither Mainline nor an Add-on. The API keeps the key `other` for it; clients label it Spin-offs.
 _Avoid_: Other, side game, non-mainline
 
+**Platform**:
+A system games come out on, such as the PS2, the Switch, Windows or the Game Boy Advance. Each one stands alone: the PS4 and PS5 are separate Platforms, with no family grouping them.
+_Avoid_: Console (PC and mobile are Platforms too), system, hardware
+
+**Company**:
+A business that develops or publishes GameDB games, such as FromSoftware or Square Enix. A Company is linked to a game as its Developer, its Publisher or both. Companies that succeeded one another, such as Square and Square Enix, stay separate.
+_Avoid_: Studio, publisher (that is a role, not the Company)
+
+**Library**:
+Every GameDB game released on a Platform, or developed or published by a Company, leaving out Add-ons. A game counts toward a member's Platform Library only when their Game Completion or Playtime was recorded on that Platform; for a Company any Game Completion counts. Games not yet released there are shown as upcoming but stay out of the Library until they are.
+_Avoid_: Catalogue, Collection (a member's owned games), backlog
+
 ## Community
 
 **Feedback**:
