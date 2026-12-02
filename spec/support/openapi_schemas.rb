@@ -202,6 +202,32 @@ module OpenapiSchemas
           description: "Add-ons whose parent game isn't in this Library."
         )
       ),
+      # A tile on the /platforms or /companies index (ticket api#544;
+      # Libraries::Browse).
+      LibraryTile: obj(
+        _description: "A Platform or Company with a game in its Library, counted as its page counts (Add-ons and " \
+                      "Upcoming games out of `games_count`); a Company counts the games of the `role` asked for.",
+        _required: %w[id name abbreviation games_count upcoming_count add_ons_count first_year latest_year covers],
+        id: int.merge(description: "The platform_id or company_id."),
+        name: str,
+        abbreviation: str(nullable: true).merge(description: "IGDB's short Platform name; null for a Company."),
+        games_count: int.merge(description: "The games out already, Add-ons aside."),
+        upcoming_count: int.merge(description: "Games (not Add-ons) with no known date or a future one."),
+        add_ons_count: int,
+        first_year: int(nullable: true).merge(description: "The earliest year among the counted games."),
+        latest_year: int(nullable: true).merge(description: "The latest year among the counted games."),
+        covers: {
+          type: :array, maxItems: 3,
+          description: "Counted games with a cover: the most members completed first, then newest.",
+          items: obj(_required: %w[game_id title cover_url], game_id: int, title: str, cover_url: str)
+        },
+        progress: obj(
+          _description: "The viewer's counted games completed of the total: on a Platform only Game Completions " \
+                        "recorded on it, on a Company any. Present only for a signed-in member the " \
+                        "`library_progress` Feature is open to.",
+          _required: %w[done total], done: int, total: int
+        )
+      ),
       # Library Progress, a member's meters (spec api#539, ticket api#542;
       # Libraries::Meters).
       LibraryProgressMeter: obj(
@@ -2334,8 +2360,8 @@ module OpenapiSchemas
         pages: { type: :array, items: str(example: "voting"),
                  description: "Pinned Page keys the member can see right now, in their order: the club default " \
                               "(voting, games, members, news) until they save their own list. Keys: voting, " \
-                              "gotm_history, goty, challenges, games, franchises, reviews, releases, achievements, " \
-                              "journals, members, news, codex, lists, giveaways, feedback, patch_notes, roadmap, " \
+                              "gotm_history, goty, challenges, games, franchises, platforms, companies, reviews, releases, " \
+                              "achievements, journals, members, news, codex, lists, giveaways, feedback, patch_notes, roadmap, " \
                               "staff_desk, voting_console, synonyms, live_events, public_reminders, feedback_review." },
         customised: bool.merge(description: "Whether the member saved their own list. False while they follow " \
                                             "the club default, which then reaches them when it changes."),

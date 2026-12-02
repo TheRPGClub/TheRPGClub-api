@@ -14,13 +14,19 @@ module LibraryLookup
   def requested_library
     return Libraries::Library.platform(GamedbPlatform.find(params[:id])) if params[:library] == "platform"
 
-    role = params[:role].presence || Libraries::Entries::DEFAULT_ROLE
-    unless Libraries::Entries::ROLES.key?(role)
-      render json: { error: "invalid_role", message: "role must be one of: #{Libraries::Entries::ROLES.keys.join(', ')}" },
-        status: :unprocessable_content
-      return nil
-    end
+    role = requested_role
+    return nil if role.nil?
 
     Libraries::Library.company(GamedbCompany.find(params[:id]), role: role)
+  end
+
+  # The Company role asked for, or nil after rendering the 422.
+  def requested_role
+    role = params[:role].presence || Libraries::Entries::DEFAULT_ROLE
+    return role if role.is_a?(String) && Libraries::Entries::ROLES.key?(role)
+
+    render json: { error: "invalid_role", message: "role must be one of: #{Libraries::Entries::ROLES.keys.join(', ')}" },
+      status: :unprocessable_content
+    nil
   end
 end

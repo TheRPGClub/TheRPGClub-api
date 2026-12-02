@@ -86,6 +86,44 @@ RSpec.describe 'api/v1/platforms', type: :request do
     end
   end
 
+  path '/api/v1/platforms/browse' do
+    get 'Browse platforms (the /platforms index)' do
+      tags 'Platforms'
+      description 'Every Platform with at least one GameDB game in its Library (GLOSSARY.md "Library"), as the ' \
+                  '/platforms index shows it: its games counted as on its page (out already, Add-ons aside), ' \
+                  'Upcoming games and Add-ons apart, the counted games\' first and latest years, and up to three ' \
+                  'covers. Each tile has `progress` (the viewer\'s games completed on that Platform, strictly, of ' \
+                  'the total) only when the `library_progress` Feature is open to the signed-in member. Members ' \
+                  'only, behind no Feature.'
+      produces 'application/json'
+      parameter name: :q, in: :query, schema: { type: :string }, required: false,
+        description: 'Case-insensitive search against the name and the abbreviation.'
+      parameter name: :letter, in: :query, schema: { type: :string, enum: [ *'A'..'Z', '#' ] }, required: false,
+        description: 'Names starting with this letter (any case, accents ignored), or `#` for names that ' \
+                     'don\'t start with one. Anything else, a list included, is 422 `invalid_letter`.'
+      parameter name: :sort, in: :query, schema: { type: :string, enum: %w[az games year], default: 'az' },
+        required: false, description: '`az` by name, `games` most counted games first, `year` by first year, ' \
+                                      'earliest first (a Library with only Upcoming games last).'
+      parameter name: :page, in: :query, schema: { type: :integer, default: 1, minimum: 1 }, required: false
+      parameter name: :per, in: :query, schema: { type: :integer, default: 48, maximum: 120 }, required: false
+
+      response '200', 'platform tiles' do
+        schema type: :object, properties: {
+          data: { type: :array, items: { '$ref' => '#/components/schemas/LibraryTile' } },
+          meta: { '$ref' => '#/components/schemas/PaginationMeta' }
+        }
+      end
+
+      response '422', 'an unknown `sort` (`invalid_sort`) or `letter` (`invalid_letter`)' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+
+      response '401', 'unauthenticated' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+    end
+  end
+
   path '/api/v1/platforms/{id}' do
     parameter name: :id, in: :path, schema: { type: :string }, required: true, description: 'GamedbPlatform id.'
 

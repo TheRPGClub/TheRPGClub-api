@@ -107,6 +107,17 @@ RSpec.describe Gamedb::ProgressTally do
       expect(described_class.new([ chrono.game_id ]).completed_elsewhere(member.user_id, chrono.game_id)).to eq([])
     end
 
+    it "says whether a game is completed on any one Platform, whatever the tally's rule" do
+      create(:completion, user: member, game: chrono, platform_id: switch.platform_id)
+      create(:completion, user: member, game: secret, platform_id: nil)
+      any = described_class.new([ chrono.game_id, secret.game_id ], user_ids: [ member.user_id ])
+
+      expect(any.done_on?(member.user_id, chrono.game_id, switch.platform_id)).to be(true)
+      expect(tally.done_on?(member.user_id, chrono.game_id, switch.platform_id)).to be(true)
+      expect(any.done_on?(member.user_id, chrono.game_id, snes.platform_id)).to be(false)
+      expect(any.done_on?(member.user_id, secret.game_id, snes.platform_id)).to be(false)
+    end
+
     it "counts the member's Completions here with no platform recorded" do
       create(:completion, user: member, game: chrono, platform_id: nil)
       create(:completion, user: member, game: chrono, platform_id: nil, completion_type: "Completionist")
