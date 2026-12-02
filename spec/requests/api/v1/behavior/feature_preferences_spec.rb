@@ -52,7 +52,9 @@ RSpec.describe "api/v1/feature_preferences behavior", type: :request do
           { "key" => "patch_notes", "name" => "Patch Notes", "state" => "live", "preview" => false,
             "hidden" => false, "website" => [ "Patch Notes" ] },
           { "key" => "roadmap", "name" => "Roadmap", "state" => "live", "preview" => false,
-            "hidden" => false, "website" => [ "Roadmap", "Feedback roadmap badge" ] }
+            "hidden" => false, "website" => [ "Roadmap", "Feedback roadmap badge" ] },
+          { "key" => "library_progress", "name" => "Library Progress", "state" => "live", "preview" => false,
+            "hidden" => false, "website" => [ "Library Progress tab on Platform and Company pages" ] }
         ]
       )
     end
@@ -78,7 +80,8 @@ RSpec.describe "api/v1/feature_preferences behavior", type: :request do
         [ "game_lists", "live", false ],
         [ "franchise_progress", "live", false ],
         [ "patch_notes", "live", false ],
-        [ "roadmap", "live", false ]
+        [ "roadmap", "live", false ],
+        [ "library_progress", "live", false ]
       ])
     end
 
@@ -86,7 +89,7 @@ RSpec.describe "api/v1/feature_preferences behavior", type: :request do
       set_all_feature_flags("live")
       %w[reviews achievement_hub giveaways].each { |key| set_feature_flag(key, "off") }
       %w[journals feedback news_hub challenges release_calendar club_codex game_lists franchise_progress
-         patch_notes roadmap].each do |key|
+         patch_notes roadmap library_progress].each do |key|
         set_feature_flag(key, "preview")
       end
 

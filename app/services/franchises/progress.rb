@@ -12,13 +12,14 @@ module Franchises
   # once however many they hold; an Alternate Version's Completion doesn't
   # count for it. Add-ons are left out, whatever their Mainline mark. A
   # meter with `total` 0 is empty. Playtime comes from Playtime::Ledger.
+  # The counting is Gamedb::ProgressTally's, with no Platform.
   #
   #   progress = Franchises::Progress.new(franchise)
   #   progress.for(user_id)   # one member: meters, conquered_at, games
   #   progress.members        # the members table, ranked
   class Progress
     # Most thorough first: the type a game shows when it has several.
-    COMPLETION_TYPES = [ "Completionist", "Main Story + Side Content", "Main Story" ].freeze
+    COMPLETION_TYPES = Gamedb::ProgressTally::COMPLETION_TYPES
 
     # The Mainline game ids that count towards a Conquest: Mainline links
     # that aren't Add-ons.
@@ -47,10 +48,11 @@ module Franchises
     # gives it plus `done`, `completion_type` and `playtime_minutes`.
     def for(user_id)
       user_id = user_id.to_s
-      facts = Facts.new(self, user_ids: [ user_id ])
+      tally = tally(user_ids: [ user_id ])
+      conquered_at = conquests(user_ids: [ user_id ])[user_id]
       { user_id: user_id, franchise_id: franchise.franchise_id,
-        conquered_at: facts.conquered_at(user_id), meters: meters(facts, user_id),
-        games: { mainline: game_rows(facts, user_id, mainline), spin_offs: game_rows(facts, user_id, spin_offs) } }
+        conquered_at: conquered_at, meters: meters(tally, user_id),
+        games: { mainline: game_rows(tally, user_id, mainline), spin_offs: game_rows(tally, user_id, spin_offs) } }
     end
 
     # The members table: every current member with Playtime or a Game
@@ -59,73 +61,48 @@ module Franchises
     # Mainline done (the whole Franchise when it has no Mainline games),
     # then by Playtime.
     def members
-      facts = Facts.new(self, user_ids: nil)
-      users = RpgClubUser.without_images.where(user_id: facts.user_ids, server_left_at: nil).index_by(&:user_id)
-      rows = users.values.map do |user|
-        { user: user, meters: meters(facts, user.user_id), conquered_at: facts.conquered_at(user.user_id) }
+      tally = tally(user_ids: nil)
+      conquered = conquests(user_ids: nil)
+      rows = tally.members(also: conquered.keys).map do |user|
+        { user: user, meters: meters(tally, user.user_id), conquered_at: conquered[user.user_id] }
       end
       rows.sort_by { |row| rank(row) }
     end
 
-    # The meters for one member.
-    def meters(facts, user_id)
-      { mainline: meter(facts, user_id, mainline_ids),
-        all: meter(facts, user_id, game_ids),
-        spin_offs: meter(facts, user_id, spin_off_ids) }
+    # The meters for one member, from a Gamedb::ProgressTally of the
+    # Franchise's games.
+    def meters(tally, user_id)
+      { mainline: tally.meter(user_id, among: mainline_ids),
+        all: tally.meter(user_id),
+        spin_offs: tally.meter(user_id, among: spin_off_ids) }
     end
 
     private
 
-    def meter(facts, user_id, ids)
-      { done: ids.count { |id| facts.done?(user_id, id) }, total: ids.size,
-        playtime_minutes: ids.sum { |id| facts.minutes(user_id, id) } }
+    # Any Game Completion and all Playtime count (no Platform).
+    def tally(user_ids:) = Gamedb::ProgressTally.new(game_ids, user_ids: user_ids)
+
+    # { user_id => conquered_at } for some members (all when nil).
+    def conquests(user_ids:)
+      scope = UserFranchiseConquest.where(franchise_id: franchise.franchise_id)
+      scope = scope.where(user_id: user_ids) if user_ids
+      scope.pluck(:user_id, :conquered_at).to_h
     end
 
-    def game_rows(facts, user_id, games)
+    def game_rows(tally, user_id, games)
       games.map do |game|
         id = game[:game_id]
         game.slice(:game_id, :title, :cover_url, :release_year)
-          .merge(done: facts.done?(user_id, id), completion_type: facts.completion_type(user_id, id),
-            playtime_minutes: facts.minutes(user_id, id))
+          .merge(done: tally.done?(user_id, id), completion_type: tally.completion_type(user_id, id),
+            playtime_minutes: tally.minutes(user_id, id))
       end
     end
 
     def rank(row)
       ranked = mainline_ids.empty? ? row[:meters][:all] : row[:meters][:mainline]
       conquered = row[:conquered_at]
-      [ conquered ? 0 : 1, conquered.to_f, -ranked[:done], -row[:meters][:all][:playtime_minutes], row[:user].user_id ]
-    end
-
-    # What the meters are worked out from, for some members (all when nil):
-    # their Completions, Playtime and Conquests in the Franchise.
-    class Facts
-      def initialize(progress, user_ids:)
-        ids = progress.game_ids
-        completions = UserGameCompletion.where(gamedb_game_id: ids)
-        completions = completions.where(user_id: user_ids) if user_ids
-        @types = completions.pluck(:user_id, :gamedb_game_id, :completion_type)
-          .group_by { |user_id, game_id, _type| [ user_id, game_id ] }
-          .transform_values { |rows| rows.map(&:last).min_by { |type| COMPLETION_TYPES.index(type) || COMPLETION_TYPES.size } }
-        @minutes = ids.empty? ? {} : Playtime::Ledger.new(user_ids: user_ids, game_ids: ids)
-          .to_h { |playtime| [ [ playtime.user_id, playtime.game_id ], playtime.total_minutes ] }
-        conquests = UserFranchiseConquest.where(franchise_id: progress.franchise.franchise_id)
-        conquests = conquests.where(user_id: user_ids) if user_ids
-        @conquered = conquests.pluck(:user_id, :conquered_at).to_h
-      end
-
-      def done?(user_id, game_id) = @types.key?([ user_id, game_id ])
-
-      def completion_type(user_id, game_id) = @types[[ user_id, game_id ]]
-
-      def minutes(user_id, game_id) = @minutes.fetch([ user_id, game_id ], 0)
-
-      def conquered_at(user_id) = @conquered[user_id]
-
-      # Members with Playtime above 0, a Completion, or a Conquest here.
-      def user_ids
-        playtime = @minutes.filter_map { |(user_id, _game_id), minutes| user_id if minutes.positive? }
-        (@types.keys.map(&:first) + playtime + @conquered.keys).uniq
-      end
+      [ conquered ? 0 : 1, conquered.to_f,
+        *Gamedb::ProgressTally.rank_key(ranked[:done], row[:meters][:all][:playtime_minutes], row[:user].user_id) ]
     end
   end
 end

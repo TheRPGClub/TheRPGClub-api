@@ -149,6 +149,140 @@ module OpenapiSchemas
           can_edit: bool.merge(description: "Regulars and above: link, unlink, Mainline, create."),
           can_admin: bool.merge(description: "Admins and above.")
         )),
+      # A Platform's or Company's Library, the Games view (spec api#539,
+      # ticket api#541; Libraries::GamesView).
+      LibraryGenre: obj(genre_id: int, name: str),
+      LibraryTheme: obj(theme_id: int, name: str),
+      LibraryAddOn: obj(
+        _description: "An Add-on in the Library, never counted.",
+        _required: %w[game_id title cover_url date date_precision genres themes upcoming],
+        game_id: int, title: str, cover_url: str(nullable: true),
+        date: date(nullable: true).merge(description: "The Add-on's date in this Library, as for a game."),
+        date_precision: str(enum: GamedbRelease::DATE_PRECISIONS),
+        genres: array_of("LibraryGenre"), themes: array_of("LibraryTheme"),
+        upcoming: bool.merge(description: "TBA, or its date's period ends after today.")
+      ),
+      LibraryGame: obj(
+        _description: "A game in a Library.",
+        _required: %w[game_id title cover_url date date_precision genres themes add_ons],
+        game_id: int, title: str, cover_url: str(nullable: true),
+        date: date(nullable: true).merge(
+          description: "On a Platform, the game's earliest Release there across regions (TBA when its Releases " \
+                       "there are all TBA), or with no Release there its first release date anywhere; on a " \
+                       "Company, its first release date anywhere (its earliest dated Release, else IGDB's first " \
+                       "release date). The first day of a vague Date Precision's period; null for TBA."
+        ),
+        date_precision: str(enum: GamedbRelease::DATE_PRECISIONS),
+        genres: array_of("LibraryGenre").merge(description: "By name."),
+        themes: array_of("LibraryTheme").merge(description: "By name."),
+        add_ons: array_of("LibraryAddOn").merge(description: "Its Add-ons in this Library, oldest first.")
+      ),
+      LibraryOtherAddOn: extends("LibraryAddOn", required: %w[parent_game_name],
+        parent_game_name: str(nullable: true).merge(description: "The parent game, as IGDB names it.")),
+      Library: obj(
+        _description: "Only GameDB games. Add-ons and Upcoming games are left out of every count.",
+        _required: %w[kind id name role games_count upcoming_count add_ons_count first_year latest_year games
+                      upcoming other_add_ons],
+        kind: str(enum: %w[platform company]),
+        id: int.merge(description: "The platform_id or company_id."),
+        name: str,
+        role: str(nullable: true, enum: [ *Libraries::Entries::ROLES.keys, nil ],
+          description: "The Company role shown; null on a Platform."),
+        games_count: int.merge(description: "The games out already, Add-ons aside."),
+        upcoming_count: int, add_ons_count: int,
+        first_year: int(nullable: true).merge(description: "The earliest year among the counted games."),
+        latest_year: int(nullable: true).merge(description: "The latest year among the counted games."),
+        games: array_of("LibraryGame").merge(
+          description: "Out already: by date, then the more precise Date Precision, then title."
+        ),
+        upcoming: array_of("LibraryGame").merge(
+          description: "TBA or a date whose period ends after today, in the same order, TBA last."
+        ),
+        other_add_ons: array_of("LibraryOtherAddOn").merge(
+          description: "Add-ons whose parent game isn't in this Library."
+        )
+      ),
+      # A tile on the /platforms or /companies index (ticket api#544;
+      # Libraries::Browse).
+      LibraryTile: obj(
+        _description: "A Platform or Company with a game in its Library, counted as its page counts (Add-ons and " \
+                      "Upcoming games out of `games_count`); a Company counts the games of the `role` asked for.",
+        _required: %w[id name abbreviation games_count upcoming_count add_ons_count first_year latest_year covers],
+        id: int.merge(description: "The platform_id or company_id."),
+        name: str,
+        abbreviation: str(nullable: true).merge(description: "IGDB's short Platform name; null for a Company."),
+        games_count: int.merge(description: "The games out already, Add-ons aside."),
+        upcoming_count: int.merge(description: "Games (not Add-ons) with no known date or a future one."),
+        add_ons_count: int,
+        first_year: int(nullable: true).merge(description: "The earliest year among the counted games."),
+        latest_year: int(nullable: true).merge(description: "The latest year among the counted games."),
+        covers: {
+          type: :array, maxItems: 8,
+          description: "Up to eight counted games with a cover (the tile's 4x2 grid): the most members completed " \
+                       "first, then newest.",
+          items: obj(_required: %w[game_id title cover_url], game_id: int, title: str, cover_url: str)
+        },
+        progress: obj(
+          _description: "The viewer's counted games completed of the total, and those played but not completed " \
+                        "(Playtime, no counted Game Completion): on a Platform only Game Completions and Playtime " \
+                        "recorded on it, on a Company any. Present only for a signed-in member the " \
+                        "`library_progress` Feature is open to.",
+          _required: %w[done played total], done: int, played: int, total: int
+        )
+      ),
+      # Library Progress, a member's meters (spec api#539, ticket api#542;
+      # Libraries::Meters).
+      LibraryProgressMeter: obj(
+        _description: "Games completed of `total`, a game counted once, the games played but not completed " \
+                      "(`played`: Playtime counted here, no counted Game Completion), and the member's Playtime " \
+                      "on them, under the page's counting rule. `total` 0 is an empty meter.",
+        done: int, played: int, total: int, playtime_minutes: int
+      ),
+      LibraryProgressGenreMeter: extends("LibraryProgressMeter", required: %w[genre_id name],
+        genre_id: int, name: str),
+      LibraryProgressThemeMeter: extends("LibraryProgressMeter", required: %w[theme_id name],
+        theme_id: int, name: str),
+      LibraryProgressPlatform: obj(
+        platform_id: int, name: str, abbreviation: str(nullable: true).merge(description: "IGDB's short name."),
+        _required: %w[platform_id name abbreviation]
+      ),
+      LibraryProgressGame: obj(
+        game_id: int, title: str, cover_url: str(nullable: true),
+        release_year: int.merge(description: "The year of the game's date in this Library."),
+        done: bool.merge(description: "Completed under the page's counting rule (on a Platform, a Game " \
+                                      "Completion recording it)."),
+        completion_type: str(nullable: true, enum: [ *Gamedb::ProgressTally::COMPLETION_TYPES, nil ],
+          description: "The most thorough of the member's counted Completions of it; null when not done."),
+        playtime_minutes: int.merge(description: "The member's Playtime counted here."),
+        completed_elsewhere: array_of("LibraryProgressPlatform").merge(
+          description: "On a Platform, the other Platforms the member completed it on when it isn't completed " \
+                       "here (\"beaten on PS5\"); they add nothing here. Always empty on a Company."
+        ),
+        _required: %w[game_id title cover_url release_year done completion_type playtime_minutes completed_elsewhere]
+      ),
+      LibraryProgress: obj(
+        _description: "Only the games out already count; Upcoming games and Add-ons are left out of every meter " \
+                      "and of `games`.",
+        user_id: str, kind: str(enum: %w[platform company]),
+        id: int.merge(description: "The platform_id or company_id."),
+        role: str(nullable: true, enum: [ *Libraries::Entries::ROLES.keys, nil ],
+          description: "The Company role counted; null on a Platform."),
+        meters: obj(
+          library: ref("LibraryProgressMeter"),
+          genres: array_of("LibraryProgressGenreMeter").merge(
+            description: "One per genre of the games, biggest by game count first, then by name. A game counts " \
+                         "in each of its genres."
+          ),
+          themes: array_of("LibraryProgressThemeMeter").merge(description: "As `genres`, per theme."),
+          _required: %w[library genres themes]
+        ),
+        without_platform: int(nullable: true).merge(
+          description: "On a Platform, how many of the member's Game Completions of these games have no platform " \
+                       "recorded (each counts on no Platform). Null on a Company."
+        ),
+        games: array_of("LibraryProgressGame").merge(description: "In the Library's date order."),
+        _required: %w[user_id kind id role meters without_platform games]
+      ),
       # A Franchise on the /franchises index (spec api#487, ticket api#488).
       FranchiseTile: obj(
         _required: %w[franchise_id name games_count mainline_count spin_off_count add_on_count club_plays covers],
@@ -2229,8 +2363,8 @@ module OpenapiSchemas
         pages: { type: :array, items: str(example: "voting"),
                  description: "Pinned Page keys the member can see right now, in their order: the club default " \
                               "(voting, games, members, news) until they save their own list. Keys: voting, " \
-                              "gotm_history, goty, challenges, games, franchises, reviews, releases, achievements, " \
-                              "journals, members, news, codex, lists, giveaways, feedback, patch_notes, roadmap, " \
+                              "gotm_history, goty, challenges, games, franchises, platforms, companies, reviews, releases, " \
+                              "achievements, journals, members, news, codex, lists, giveaways, feedback, patch_notes, roadmap, " \
                               "staff_desk, voting_console, synonyms, live_events, public_reminders, feedback_review." },
         customised: bool.merge(description: "Whether the member saved their own list. False while they follow " \
                                             "the club default, which then reaches them when it changes."),
@@ -2523,6 +2657,44 @@ module OpenapiSchemas
                           items: obj(user_id: str, name: str, conquered_at: ts) },
         also_conquered_count: int,
         feature_key: str(enum: %w[franchise_progress])
+      ),
+      # Library Progress, the community side (spec api#539, ticket api#543;
+      # Libraries::Community).
+      LibraryCommunityMeter: obj(
+        _description: "One member's meter on the Library: games completed of `total` (the Library's games out " \
+                      "already, Add-ons aside), and their Playtime on those games. On a Platform only Game " \
+                      "Completions and Playtime recorded on it count; on a Company any Game Completion and all " \
+                      "Playtime.",
+        done: int, total: int, playtime_minutes: int
+      ),
+      LibraryCommunityMember: obj(
+        user: ref("FranchiseProgressMemberUser"), meter: ref("LibraryCommunityMeter"),
+        _required: %w[user meter]
+      ),
+      LibraryCommunityGame: obj(
+        _description: "A game on the wall.",
+        _required: %w[game_id title cover_url date date_precision completed_by],
+        game_id: int, title: str, cover_url: str(nullable: true),
+        date: date(nullable: true).merge(description: "Its date in this Library, as the Games view gives it."),
+        date_precision: str(enum: GamedbRelease::DATE_PRECISIONS),
+        completed_by: { type: :array, items: str,
+                        description: "The current members who completed it (on this Platform, for a Platform), " \
+                                     "as user ids in leaderboard order." }
+      ),
+      LibraryCommunity: obj(
+        _required: %w[club members games],
+        club: obj(
+          _description: "How many of the Library's games at least one current member has completed (on this " \
+                        "Platform, for a Platform).",
+          done: int, total: int
+        ),
+        members: array_of("LibraryCommunityMember").merge(
+          description: "Every current member with a Game Completion or Playtime counted here, by games " \
+                       "completed, then Playtime, then user id."
+        ),
+        games: array_of("LibraryCommunityGame").merge(
+          description: "The Library's games out already, Add-ons aside, in the Games view's order."
+        )
       ),
       # HiddenPlatformsController (spec api#421, ticket api#427). A member's
       # Hidden Platforms: the platforms they leave out of their own Release

@@ -143,7 +143,8 @@ module Features
     # because hiding Themes from yourself means nothing. Registered after
     # Feature Flags shipped, so it starts in Preview.
     define("themes", "Themes", core: true,
-      website: [ "Theme picker in Settings" ])
+      website: [ "Theme picker in Settings" ]),
+    define("library_progress", "Library Progress", core: false, website: [ "Library Progress tab on Platform and Company pages" ])
   ].freeze
 
   BY_KEY = REGISTRY.index_by(&:key).freeze

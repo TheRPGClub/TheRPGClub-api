@@ -249,6 +249,447 @@ components:
         required:
         - games
         - viewer
+    LibraryGenre:
+      type: object
+      properties:
+        genre_id:
+          type: integer
+        name:
+          type: string
+      required:
+      - genre_id
+      - name
+    LibraryTheme:
+      type: object
+      properties:
+        theme_id:
+          type: integer
+        name:
+          type: string
+      required:
+      - theme_id
+      - name
+    LibraryAddOn:
+      type: object
+      properties:
+        game_id:
+          type: integer
+        title:
+          type: string
+        cover_url:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: The Add-on's date in this Library, as for a game.
+        date_precision:
+          type: string
+          enum:
+          - day
+          - month
+          - quarter
+          - year
+          - tba
+        genres:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryGenre"
+        themes:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryTheme"
+        upcoming:
+          type: boolean
+          description: TBA, or its date's period ends after today.
+      required:
+      - game_id
+      - title
+      - cover_url
+      - date
+      - date_precision
+      - genres
+      - themes
+      - upcoming
+      description: An Add-on in the Library, never counted.
+    LibraryGame:
+      type: object
+      properties:
+        game_id:
+          type: integer
+        title:
+          type: string
+        cover_url:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: On a Platform, the game's earliest Release there across regions
+            (TBA when its Releases there are all TBA), or with no Release there its
+            first release date anywhere; on a Company, its first release date anywhere
+            (its earliest dated Release, else IGDB's first release date). The first
+            day of a vague Date Precision's period; null for TBA.
+        date_precision:
+          type: string
+          enum:
+          - day
+          - month
+          - quarter
+          - year
+          - tba
+        genres:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryGenre"
+          description: By name.
+        themes:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryTheme"
+          description: By name.
+        add_ons:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryAddOn"
+          description: Its Add-ons in this Library, oldest first.
+      required:
+      - game_id
+      - title
+      - cover_url
+      - date
+      - date_precision
+      - genres
+      - themes
+      - add_ons
+      description: A game in a Library.
+    LibraryOtherAddOn:
+      allOf:
+      - "$ref": "#/components/schemas/LibraryAddOn"
+      - type: object
+        properties:
+          parent_game_name:
+            type: string
+            nullable: true
+            description: The parent game, as IGDB names it.
+        required:
+        - parent_game_name
+    Library:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - platform
+          - company
+        id:
+          type: integer
+          description: The platform_id or company_id.
+        name:
+          type: string
+        role:
+          type: string
+          nullable: true
+          enum:
+          - all
+          - developed
+          - published
+          -
+          description: The Company role shown; null on a Platform.
+        games_count:
+          type: integer
+          description: The games out already, Add-ons aside.
+        upcoming_count:
+          type: integer
+        add_ons_count:
+          type: integer
+        first_year:
+          type: integer
+          nullable: true
+          description: The earliest year among the counted games.
+        latest_year:
+          type: integer
+          nullable: true
+          description: The latest year among the counted games.
+        games:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryGame"
+          description: 'Out already: by date, then the more precise Date Precision,
+            then title.'
+        upcoming:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryGame"
+          description: TBA or a date whose period ends after today, in the same order,
+            TBA last.
+        other_add_ons:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryOtherAddOn"
+          description: Add-ons whose parent game isn't in this Library.
+      required:
+      - kind
+      - id
+      - name
+      - role
+      - games_count
+      - upcoming_count
+      - add_ons_count
+      - first_year
+      - latest_year
+      - games
+      - upcoming
+      - other_add_ons
+      description: Only GameDB games. Add-ons and Upcoming games are left out of every
+        count.
+    LibraryTile:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: The platform_id or company_id.
+        name:
+          type: string
+        abbreviation:
+          type: string
+          nullable: true
+          description: IGDB's short Platform name; null for a Company.
+        games_count:
+          type: integer
+          description: The games out already, Add-ons aside.
+        upcoming_count:
+          type: integer
+          description: Games (not Add-ons) with no known date or a future one.
+        add_ons_count:
+          type: integer
+        first_year:
+          type: integer
+          nullable: true
+          description: The earliest year among the counted games.
+        latest_year:
+          type: integer
+          nullable: true
+          description: The latest year among the counted games.
+        covers:
+          type: array
+          maxItems: 8
+          description: 'Up to eight counted games with a cover (the tile''s 4x2 grid):
+            the most members completed first, then newest.'
+          items:
+            type: object
+            properties:
+              game_id:
+                type: integer
+              title:
+                type: string
+              cover_url:
+                type: string
+            required:
+            - game_id
+            - title
+            - cover_url
+        progress:
+          type: object
+          properties:
+            done:
+              type: integer
+            played:
+              type: integer
+            total:
+              type: integer
+          required:
+          - done
+          - played
+          - total
+          description: 'The viewer''s counted games completed of the total, and those
+            played but not completed (Playtime, no counted Game Completion): on a
+            Platform only Game Completions and Playtime recorded on it, on a Company
+            any. Present only for a signed-in member the `library_progress` Feature
+            is open to.'
+      required:
+      - id
+      - name
+      - abbreviation
+      - games_count
+      - upcoming_count
+      - add_ons_count
+      - first_year
+      - latest_year
+      - covers
+      description: A Platform or Company with a game in its Library, counted as its
+        page counts (Add-ons and Upcoming games out of `games_count`); a Company counts
+        the games of the `role` asked for.
+    LibraryProgressMeter:
+      type: object
+      properties:
+        done:
+          type: integer
+        played:
+          type: integer
+        total:
+          type: integer
+        playtime_minutes:
+          type: integer
+      required:
+      - done
+      - played
+      - total
+      - playtime_minutes
+      description: 'Games completed of `total`, a game counted once, the games played
+        but not completed (`played`: Playtime counted here, no counted Game Completion),
+        and the member''s Playtime on them, under the page''s counting rule. `total`
+        0 is an empty meter.'
+    LibraryProgressGenreMeter:
+      allOf:
+      - "$ref": "#/components/schemas/LibraryProgressMeter"
+      - type: object
+        properties:
+          genre_id:
+            type: integer
+          name:
+            type: string
+        required:
+        - genre_id
+        - name
+    LibraryProgressThemeMeter:
+      allOf:
+      - "$ref": "#/components/schemas/LibraryProgressMeter"
+      - type: object
+        properties:
+          theme_id:
+            type: integer
+          name:
+            type: string
+        required:
+        - theme_id
+        - name
+    LibraryProgressPlatform:
+      type: object
+      properties:
+        platform_id:
+          type: integer
+        name:
+          type: string
+        abbreviation:
+          type: string
+          nullable: true
+          description: IGDB's short name.
+      required:
+      - platform_id
+      - name
+      - abbreviation
+    LibraryProgressGame:
+      type: object
+      properties:
+        game_id:
+          type: integer
+        title:
+          type: string
+        cover_url:
+          type: string
+          nullable: true
+        release_year:
+          type: integer
+          description: The year of the game's date in this Library.
+        done:
+          type: boolean
+          description: Completed under the page's counting rule (on a Platform, a
+            Game Completion recording it).
+        completion_type:
+          type: string
+          nullable: true
+          enum:
+          - Completionist
+          - Main Story + Side Content
+          - Main Story
+          -
+          description: The most thorough of the member's counted Completions of it;
+            null when not done.
+        playtime_minutes:
+          type: integer
+          description: The member's Playtime counted here.
+        completed_elsewhere:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryProgressPlatform"
+          description: On a Platform, the other Platforms the member completed it
+            on when it isn't completed here ("beaten on PS5"); they add nothing here.
+            Always empty on a Company.
+      required:
+      - game_id
+      - title
+      - cover_url
+      - release_year
+      - done
+      - completion_type
+      - playtime_minutes
+      - completed_elsewhere
+    LibraryProgress:
+      type: object
+      properties:
+        user_id:
+          type: string
+        kind:
+          type: string
+          enum:
+          - platform
+          - company
+        id:
+          type: integer
+          description: The platform_id or company_id.
+        role:
+          type: string
+          nullable: true
+          enum:
+          - all
+          - developed
+          - published
+          -
+          description: The Company role counted; null on a Platform.
+        meters:
+          type: object
+          properties:
+            library:
+              "$ref": "#/components/schemas/LibraryProgressMeter"
+            genres:
+              type: array
+              items:
+                "$ref": "#/components/schemas/LibraryProgressGenreMeter"
+              description: One per genre of the games, biggest by game count first,
+                then by name. A game counts in each of its genres.
+            themes:
+              type: array
+              items:
+                "$ref": "#/components/schemas/LibraryProgressThemeMeter"
+              description: As `genres`, per theme.
+          required:
+          - library
+          - genres
+          - themes
+        without_platform:
+          type: integer
+          nullable: true
+          description: On a Platform, how many of the member's Game Completions of
+            these games have no platform recorded (each counts on no Platform). Null
+            on a Company.
+        games:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryProgressGame"
+          description: In the Library's date order.
+      required:
+      - user_id
+      - kind
+      - id
+      - role
+      - meters
+      - without_platform
+      - games
+      description: Only the games out already count; Upcoming games and Add-ons are
+        left out of every meter and of `games`.
     FranchiseTile:
       type: object
       properties:
@@ -7145,9 +7586,9 @@ components:
           description: 'Pinned Page keys the member can see right now, in their order:
             the club default (voting, games, members, news) until they save their
             own list. Keys: voting, gotm_history, goty, challenges, games, franchises,
-            reviews, releases, achievements, journals, members, news, codex, lists,
-            giveaways, feedback, patch_notes, roadmap, staff_desk, voting_console,
-            synonyms, live_events, public_reminders, feedback_review.'
+            platforms, companies, reviews, releases, achievements, journals, members,
+            news, codex, lists, giveaways, feedback, patch_notes, roadmap, staff_desk,
+            voting_console, synonyms, live_events, public_reminders, feedback_review.'
         customised:
           type: boolean
           description: Whether the member saved their own list. False while they follow
@@ -7922,6 +8363,101 @@ components:
         and `franchise_id` in the completions channel, with no pings, even when the
         Completion wasn't announced. Follows the `franchise_progress` Feature Flag.
         Everything the card shows is here, as it was when the Conquest was written.
+    LibraryCommunityMeter:
+      type: object
+      properties:
+        done:
+          type: integer
+        total:
+          type: integer
+        playtime_minutes:
+          type: integer
+      required:
+      - done
+      - total
+      - playtime_minutes
+      description: 'One member''s meter on the Library: games completed of `total`
+        (the Library''s games out already, Add-ons aside), and their Playtime on those
+        games. On a Platform only Game Completions and Playtime recorded on it count;
+        on a Company any Game Completion and all Playtime.'
+    LibraryCommunityMember:
+      type: object
+      properties:
+        user:
+          "$ref": "#/components/schemas/FranchiseProgressMemberUser"
+        meter:
+          "$ref": "#/components/schemas/LibraryCommunityMeter"
+      required:
+      - user
+      - meter
+    LibraryCommunityGame:
+      type: object
+      properties:
+        game_id:
+          type: integer
+        title:
+          type: string
+        cover_url:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: Its date in this Library, as the Games view gives it.
+        date_precision:
+          type: string
+          enum:
+          - day
+          - month
+          - quarter
+          - year
+          - tba
+        completed_by:
+          type: array
+          items:
+            type: string
+          description: The current members who completed it (on this Platform, for
+            a Platform), as user ids in leaderboard order.
+      required:
+      - game_id
+      - title
+      - cover_url
+      - date
+      - date_precision
+      - completed_by
+      description: A game on the wall.
+    LibraryCommunity:
+      type: object
+      properties:
+        club:
+          type: object
+          properties:
+            done:
+              type: integer
+            total:
+              type: integer
+          required:
+          - done
+          - total
+          description: How many of the Library's games at least one current member
+            has completed (on this Platform, for a Platform).
+        members:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryCommunityMember"
+          description: Every current member with a Game Completion or Playtime counted
+            here, by games completed, then Playtime, then user id.
+        games:
+          type: array
+          items:
+            "$ref": "#/components/schemas/LibraryCommunityGame"
+          description: The Library's games out already, Add-ons aside, in the Games
+            view's order.
+      required:
+      - club
+      - members
+      - games
     HiddenPlatform:
       type: object
       properties:
@@ -17418,6 +17954,128 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+  "/api/v1/companies/browse":
+    get:
+      summary: Browse companies (the /companies index)
+      tags:
+      - Companies
+      description: 'Every Company with at least one GameDB game of the `role` other
+        than an Add-on in its Library (GLOSSARY.md "Library"; an Upcoming one is enough),
+        as the /companies index shows it: its games of that role counted as on its
+        page (out already, Add-ons aside), Upcoming games and Add-ons apart, the counted
+        games'' first and latest years, and up to eight covers (those the most current
+        members completed first, then newest). Each tile has `progress` (the viewer''s
+        games completed, any Game Completion, of the total) only when the `library_progress`
+        Feature is open to the signed-in member. Members only, behind no Feature.'
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+        required: false
+        description: Case-insensitive search against the name.
+      - name: letter
+        in: query
+        schema:
+          type: string
+          enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          - G
+          - H
+          - I
+          - J
+          - K
+          - L
+          - M
+          - "N"
+          - O
+          - P
+          - Q
+          - R
+          - S
+          - T
+          - U
+          - V
+          - W
+          - X
+          - "Y"
+          - Z
+          - "#"
+        required: false
+        description: Names starting with this letter (any case, accents ignored),
+          or `#` for names that don't start with one. Anything else, a list included,
+          is 422 `invalid_letter`.
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - az
+          - games
+          - year
+          default: az
+        required: false
+        description: "`az` by name, `games` most counted games first, `year` by first
+          year, earliest first (a Library with only Upcoming games last)."
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+          - developed
+          - published
+          default: developed
+        description: 'The games counted, as on the Company page: `developed` (default),
+          `published`, or `all` (each game once). Only Companies with a game in that
+          role are listed.'
+      - name: page
+        in: query
+        schema:
+          type: integer
+          default: 1
+          minimum: 1
+        required: false
+      - name: per
+        in: query
+        schema:
+          type: integer
+          default: 48
+          maximum: 120
+        required: false
+      responses:
+        '200':
+          description: company tiles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/LibraryTile"
+                  meta:
+                    "$ref": "#/components/schemas/PaginationMeta"
+        '422':
+          description: an unknown `sort` (`invalid_sort`), `role` (`invalid_role`)
+            or `letter` (`invalid_letter`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/api/v1/companies/{id}":
     parameters:
     - name: id
@@ -17442,6 +18100,135 @@ paths:
                     "$ref": "#/components/schemas/Company"
         '404':
           description: company not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/companies/{id}/library":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbCompany id.
+    get:
+      summary: A Company's Library
+      tags:
+      - Companies
+      description: 'The Games view of the Company''s Library (GLOSSARY.md "Library"):
+        the GameDB games it developed, published or both (`role`), in date order by
+        each game''s first release date anywhere, then the Upcoming games. TBA and
+        future games are Upcoming; Add-ons sit under their parent. Members only, behind
+        no Feature.'
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+          - developed
+          - published
+          default: developed
+        description: "`developed` (default), `published`, or `all` (each game once)."
+      responses:
+        '200':
+          description: library
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Library"
+        '422':
+          description: unknown role (`invalid_role`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: company not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/companies/{id}/progress":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbCompany id.
+    get:
+      summary: A member's Library Progress on a Company
+      tags:
+      - Library Progress
+      description: 'Behind the `library_progress` Feature. The member''s Library meter,
+        a meter per genre and per theme of the games of the chosen `role`, and each
+        game with its mark. Platform is ignored: any Game Completion and all Playtime
+        of a game count, so `without_platform` is null and `completed_elsewhere` always
+        empty. Upcoming games and Add-ons are left out. Any signed-in member reads
+        anyone''s.'
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+          - developed
+          - published
+          default: developed
+        description: "`developed` (default), `published`, or `all` (each game once)."
+      - name: user_id
+        in: query
+        schema:
+          type: string
+        required: false
+        description: The member; defaults to the signed-in member. The bot must give
+          it.
+      responses:
+        '200':
+          description: progress
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/LibraryProgress"
+        '400':
+          description: the bot gave no `user_id`, or more than one was given (`invalid_user_id`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '422':
+          description: unknown role (`invalid_role`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: unknown company or member, or the Feature is not open to the
+            caller
           content:
             application/json:
               schema:
@@ -20127,6 +20914,7 @@ paths:
         - patch_notes
         - roadmap
         - themes
+        - library_progress
       description: The Feature key.
     patch:
       summary: Set a Feature's Feature Flag
@@ -28076,6 +28864,107 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Error"
+  "/api/v1/platforms/{id}/progress/members":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbPlatform id.
+    get:
+      summary: A Platform's Library Progress community
+      tags:
+      - Library Progress
+      description: 'Behind the `library_progress` Feature. The community side of Library
+        Progress: the club meter, the members leaderboard (current members with a
+        Game Completion or Playtime counted here, by games completed, then Playtime)
+        and the wall of who completed each game. Upcoming games and Add-ons are left
+        out. Each `user` carries their avatar (`discord_avatar` hash and the stored
+        `avatar_url` path). Not paginated. Platform counting is strict: only Game
+        Completions recorded on the Platform, and only Playtime attributable to it
+        (Manual Playtime on it, Provider figures whose platform resolves to it).'
+      responses:
+        '200':
+          description: community
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/LibraryCommunity"
+        '404':
+          description: unknown platform, or the Feature is not open to the caller
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/companies/{id}/progress/members":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbCompany id.
+    get:
+      summary: A Company's Library Progress community
+      tags:
+      - Library Progress
+      description: 'Behind the `library_progress` Feature. The community side of Library
+        Progress: the club meter, the members leaderboard (current members with a
+        Game Completion or Playtime counted here, by games completed, then Playtime)
+        and the wall of who completed each game. Upcoming games and Add-ons are left
+        out. Each `user` carries their avatar (`discord_avatar` hash and the stored
+        `avatar_url` path). Not paginated. Any Game Completion and all Playtime of
+        a game count, whatever the platform.'
+      parameters:
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+          - developed
+          - published
+          default: developed
+        description: "`developed` (default), `published`, or `all` (each game once)."
+      responses:
+        '200':
+          description: community
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/LibraryCommunity"
+        '422':
+          description: unknown role (`invalid_role`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: unknown company, or the Feature is not open to the caller
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/api/v1/users/{user_id}/linked_accounts":
     parameters:
     - name: user_id
@@ -33100,6 +33989,114 @@ paths:
               required:
               - data
         required: true
+  "/api/v1/platforms/browse":
+    get:
+      summary: Browse platforms (the /platforms index)
+      tags:
+      - Platforms
+      description: 'Every Platform with at least one GameDB game other than an Add-on
+        in its Library (GLOSSARY.md "Library"; an Upcoming one is enough), as the
+        /platforms index shows it: its games counted as on its page (out already,
+        Add-ons aside), Upcoming games and Add-ons apart, the counted games'' first
+        and latest years, and up to eight covers (those the most current members completed
+        on the Platform first, then newest). Each tile has `progress` (the viewer''s
+        games completed on that Platform, strictly, of the total) only when the `library_progress`
+        Feature is open to the signed-in member. Members only, behind no Feature.'
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+        required: false
+        description: Case-insensitive search against the name and the abbreviation.
+      - name: letter
+        in: query
+        schema:
+          type: string
+          enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          - G
+          - H
+          - I
+          - J
+          - K
+          - L
+          - M
+          - "N"
+          - O
+          - P
+          - Q
+          - R
+          - S
+          - T
+          - U
+          - V
+          - W
+          - X
+          - "Y"
+          - Z
+          - "#"
+        required: false
+        description: Names starting with this letter (any case, accents ignored),
+          or `#` for names that don't start with one. Anything else, a list included,
+          is 422 `invalid_letter`.
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - az
+          - games
+          - year
+          default: az
+        required: false
+        description: "`az` by name, `games` most counted games first, `year` by first
+          year, earliest first (a Library with only Upcoming games last)."
+      - name: page
+        in: query
+        schema:
+          type: integer
+          default: 1
+          minimum: 1
+        required: false
+      - name: per
+        in: query
+        schema:
+          type: integer
+          default: 48
+          maximum: 120
+        required: false
+      responses:
+        '200':
+          description: platform tiles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/LibraryTile"
+                  meta:
+                    "$ref": "#/components/schemas/PaginationMeta"
+        '422':
+          description: an unknown `sort` (`invalid_sort`) or `letter` (`invalid_letter`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/api/v1/platforms/{id}":
     parameters:
     - name: id
@@ -33126,6 +34123,105 @@ paths:
                     "$ref": "#/components/schemas/PlatformDetail"
         '404':
           description: platform not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/platforms/{id}/library":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbPlatform id.
+    get:
+      summary: A Platform's Library
+      tags:
+      - Platforms
+      description: 'The Games view of the Platform''s Library (GLOSSARY.md "Library"):
+        every GameDB game linked to the Platform or with a Release on it, in date
+        order, then the Upcoming games. A game''s date is its earliest Release on
+        the Platform across regions, or with no Release there its first release date
+        anywhere; earliest by the end of each Release''s period, so a vague Release
+        never beats a precise one inside its period. TBA and future games are Upcoming;
+        Add-ons sit under their parent. Members only, behind no Feature.'
+      responses:
+        '200':
+          description: library
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/Library"
+        '404':
+          description: platform not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/platforms/{id}/progress":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+      required: true
+      description: GamedbPlatform id.
+    get:
+      summary: A member's Library Progress on a Platform
+      tags:
+      - Library Progress
+      description: 'Behind the `library_progress` Feature. The member''s Library meter,
+        a meter per genre and per theme of the Library''s games, and each game with
+        its mark. Counting is strict: a game is completed only when a Game Completion
+        of it records this Platform, and hours are only Playtime on it (Manual Playtime
+        entries on it, Provider figures whose platform resolves to it). `without_platform`
+        counts the member''s Completions of these games with no platform recorded,
+        and `completed_elsewhere` names the other Platforms a game not completed here
+        was completed on. Upcoming games and Add-ons are left out. Any signed-in member
+        reads anyone''s.'
+      parameters:
+      - name: user_id
+        in: query
+        schema:
+          type: string
+        required: false
+        description: The member; defaults to the signed-in member. The bot must give
+          it.
+      responses:
+        '200':
+          description: progress
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/LibraryProgress"
+        '400':
+          description: the bot gave no `user_id`, or more than one was given (`invalid_user_id`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '404':
+          description: unknown platform or member, or the Feature is not open to the
+            caller
           content:
             application/json:
               schema:

@@ -86,6 +86,45 @@ RSpec.describe 'api/v1/platforms', type: :request do
     end
   end
 
+  path '/api/v1/platforms/browse' do
+    get 'Browse platforms (the /platforms index)' do
+      tags 'Platforms'
+      description 'Every Platform with at least one GameDB game other than an Add-on in its Library (GLOSSARY.md ' \
+                  '"Library"; an Upcoming one is enough), as the /platforms index shows it: its games counted as on ' \
+                  'its page (out already, Add-ons aside), Upcoming games and Add-ons apart, the counted games\' ' \
+                  'first and latest years, and up to eight covers (those the most current members completed on ' \
+                  'the Platform first, then newest). Each tile has `progress` (the viewer\'s games completed on that Platform, strictly, of ' \
+                  'the total) only when the `library_progress` Feature is open to the signed-in member. Members ' \
+                  'only, behind no Feature.'
+      produces 'application/json'
+      parameter name: :q, in: :query, schema: { type: :string }, required: false,
+        description: 'Case-insensitive search against the name and the abbreviation.'
+      parameter name: :letter, in: :query, schema: { type: :string, enum: [ *'A'..'Z', '#' ] }, required: false,
+        description: 'Names starting with this letter (any case, accents ignored), or `#` for names that ' \
+                     'don\'t start with one. Anything else, a list included, is 422 `invalid_letter`.'
+      parameter name: :sort, in: :query, schema: { type: :string, enum: %w[az games year], default: 'az' },
+        required: false, description: '`az` by name, `games` most counted games first, `year` by first year, ' \
+                                      'earliest first (a Library with only Upcoming games last).'
+      parameter name: :page, in: :query, schema: { type: :integer, default: 1, minimum: 1 }, required: false
+      parameter name: :per, in: :query, schema: { type: :integer, default: 48, maximum: 120 }, required: false
+
+      response '200', 'platform tiles' do
+        schema type: :object, properties: {
+          data: { type: :array, items: { '$ref' => '#/components/schemas/LibraryTile' } },
+          meta: { '$ref' => '#/components/schemas/PaginationMeta' }
+        }
+      end
+
+      response '422', 'an unknown `sort` (`invalid_sort`) or `letter` (`invalid_letter`)' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+
+      response '401', 'unauthenticated' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+    end
+  end
+
   path '/api/v1/platforms/{id}' do
     parameter name: :id, in: :path, schema: { type: :string }, required: true, description: 'GamedbPlatform id.'
 
@@ -100,6 +139,67 @@ RSpec.describe 'api/v1/platforms', type: :request do
       end
 
       response '404', 'platform not found' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+
+      response '401', 'unauthenticated' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+    end
+  end
+
+  path '/api/v1/platforms/{id}/library' do
+    parameter name: :id, in: :path, schema: { type: :string }, required: true, description: 'GamedbPlatform id.'
+
+    get "A Platform's Library" do
+      tags 'Platforms'
+      description 'The Games view of the Platform\'s Library (GLOSSARY.md "Library"): every GameDB game linked to ' \
+                  'the Platform or with a Release on it, in date order, then the Upcoming games. A game\'s date is ' \
+                  'its earliest Release on the Platform across regions, or with no Release there its first release ' \
+                  'date anywhere; earliest by the end of each Release\'s period, so a vague Release never beats a ' \
+                  'precise one inside its period. TBA and future games are Upcoming; Add-ons sit under their parent. Members only, ' \
+                  'behind no Feature.'
+      produces 'application/json'
+
+      response '200', 'library' do
+        schema type: :object, properties: { data: { '$ref' => '#/components/schemas/Library' } }
+      end
+
+      response '404', 'platform not found' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+
+      response '401', 'unauthenticated' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+    end
+  end
+
+  path '/api/v1/platforms/{id}/progress' do
+    parameter name: :id, in: :path, schema: { type: :string }, required: true, description: 'GamedbPlatform id.'
+
+    get "A member's Library Progress on a Platform" do
+      tags 'Library Progress'
+      description 'Behind the `library_progress` Feature. The member\'s Library meter, a meter per genre and per ' \
+                  'theme of the Library\'s games, and each game with its mark. Counting is strict: a game is ' \
+                  'completed only when a Game Completion of it records this Platform, and hours are only Playtime ' \
+                  'on it (Manual Playtime entries on it, Provider figures whose platform resolves to it). ' \
+                  '`without_platform` counts the member\'s Completions of these games with no platform recorded, ' \
+                  'and `completed_elsewhere` names the other Platforms a game not completed here was completed ' \
+                  'on. Upcoming games and Add-ons are left out. Any signed-in member reads anyone\'s.'
+      produces 'application/json'
+      parameter name: :user_id, in: :query, schema: { type: :string }, required: false,
+        description: 'The member; defaults to the signed-in member. The bot must give it.'
+
+      response '200', 'progress' do
+        schema type: :object, properties: { data: { '$ref' => '#/components/schemas/LibraryProgress' } }
+      end
+
+      response '400', 'the bot gave no `user_id`, or more than one was given (`invalid_user_id`)' do
+        schema '$ref' => '#/components/schemas/Error'
+      end
+
+      response '404', 'unknown platform or member, or the Feature is not open to the caller' do
         schema '$ref' => '#/components/schemas/Error'
       end
 
