@@ -20,8 +20,12 @@ module Libraries
   #
   # The first release date anywhere is the game's earliest dated Release on
   # any Platform and region, else its IGDB first release date (a `day`),
-  # else TBA, as Goty::Eligibility judges it. On one date the more precise
-  # Release wins.
+  # else TBA.
+  #
+  # "Earliest" goes by the end of each Release's period (PERIOD_ENDS_SQL),
+  # not its stored first day, so a vague Release never beats a precise one
+  # inside its period: JP `year` 2026 and NA `day` 2026-03-05 date the game
+  # 2026-03-05. On one period end the more precise Release wins.
   #
   # An entry is `upcoming` when its date is TBA or its period (a vague Date
   # Precision covers a month, quarter or year) ends after `today`. An entry
@@ -44,6 +48,9 @@ module Libraries
         #{GamedbRelease::DATE_PRECISIONS.each_with_index.map { |precision, rank| "WHEN '#{precision}' THEN #{rank}" }.join(' ')}
       END
     SQL
+
+    # The last day of a Release's period (`r`), which "earliest" orders by.
+    PERIOD_ENDS_SQL = GamedbRelease.period_ends_on_sql("r").freeze
 
     # `ids` nil: every Platform.
     def self.platforms(ids, today: ClubDay.today)
@@ -119,7 +126,7 @@ module Libraries
           SELECT DISTINCT ON (r.game_id) r.game_id, r.release_date, r.date_precision
           FROM gamedb_releases r
           WHERE r.release_date IS NOT NULL AND r.game_id IN (SELECT game_id FROM links)
-          ORDER BY r.game_id, r.release_date, #{PRECISION_RANK_SQL}
+          ORDER BY r.game_id, #{PERIOD_ENDS_SQL}, #{PRECISION_RANK_SQL}
         ) e ON e.game_id = g.game_id
         WHERE g.game_id IN (SELECT game_id FROM links)
       SQL
@@ -142,7 +149,7 @@ module Libraries
             r.date_precision
           FROM gamedb_releases r
           WHERE r.game_id IN (SELECT game_id FROM links)
-          ORDER BY r.platform_id, r.game_id, r.release_date ASC NULLS LAST, #{PRECISION_RANK_SQL}
+          ORDER BY r.platform_id, r.game_id, #{PERIOD_ENDS_SQL} ASC NULLS LAST, #{PRECISION_RANK_SQL}
         ) h ON h.holder_id = l.holder_id AND h.game_id = l.game_id
       SQL
     end

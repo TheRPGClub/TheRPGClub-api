@@ -71,6 +71,43 @@ RSpec.describe "Libraries", type: :request do
       expect(library.fetch("games").first).to include("date" => "2005-01-01", "date_precision" => "day")
     end
 
+    it "prefers a precise Release inside a vague one's period, so a game out already isn't Upcoming" do
+      game = create(:game)
+      on(ps2, game)
+      released(game, ps2, Date.new(2026, 1, 1), "year")
+      released(game, ps2, Date.new(2026, 3, 5), "day", region: europe)
+
+      data = travel_to(Time.utc(2026, 11, 17, 17)) { library }
+
+      expect(data.fetch("games")).to match([
+        include("game_id" => game.game_id, "date" => "2026-03-05", "date_precision" => "day")
+      ])
+      expect(data).to include("games_count" => 1, "upcoming_count" => 0)
+    end
+
+    it "falls back to the first release anywhere by the period that ends first" do
+      game = create(:game)
+      on(ps2, game)
+      elsewhere = create(:platform)
+      released(game, elsewhere, Date.new(2026, 1, 1), "year")
+      released(game, elsewhere, Date.new(2026, 3, 5), "day", region: europe)
+
+      data = travel_to(Time.utc(2026, 11, 17, 17)) { library }
+
+      expect(data.fetch("games")).to match([
+        include("game_id" => game.game_id, "date" => "2026-03-05", "date_precision" => "day")
+      ])
+    end
+
+    it "keeps an earlier vague Release whose period ends before a precise one" do
+      game = create(:game)
+      on(ps2, game)
+      released(game, ps2, Date.new(2025, 1, 1), "year")
+      released(game, ps2, Date.new(2026, 3, 5), "day", region: europe)
+
+      expect(library.fetch("games").first).to include("date" => "2025-01-01", "date_precision" => "year")
+    end
+
     it "puts TBA and future games in Upcoming, out of the counts, TBA last" do
       out = create(:game, title: "Out", initial_release_date: Time.utc(2001, 1, 1))
       on(ps2, out)
