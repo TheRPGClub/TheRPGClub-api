@@ -17,12 +17,12 @@ RSpec.describe Features do
     )
   end
 
-  it "has eight Core Features and thirteen hideable ones" do
+  it "has eight Core Features and fourteen hideable ones" do
     expect(described_class.all.select(&:core?).map(&:key))
       .to eq(%w[game_index voting_gotm backlog collection now_playing game_completions goty_vote themes])
     expect(described_class.all.select(&:hideable?).map(&:key))
       .to eq(%w[reviews achievement_hub giveaways journals feedback news_hub challenges release_calendar club_codex
-                     game_lists franchise_progress patch_notes roadmap])
+                     game_lists franchise_progress patch_notes roadmap library_progress])
   end
 
   it "does not know things that are not Features" do
