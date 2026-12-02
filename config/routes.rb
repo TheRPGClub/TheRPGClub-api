@@ -84,6 +84,9 @@ Rails.application.routes.draw do
 
       # Each Platform's and Company's Library (spec api#539).
       resources :platforms, only: %i[index show create] do
+        # The /platforms index (ticket api#544): tiles with counts, covers
+        # and the viewer's Library Progress.
+        get "browse", on: :collection, to: "libraries#browse", defaults: { library: "platform" }
         get "library", on: :member, to: "libraries#show", defaults: { library: "platform" }
         # Library Progress (spec api#539), behind the `library_progress`
         # Feature: a member's meters (ticket api#542) and the community side
@@ -116,6 +119,8 @@ Rails.application.routes.draw do
       end
       post "franchise_changes/:id/undo", to: "franchise_changes#undo", as: :undo_franchise_change
       resources :companies, only: %i[index show] do
+        # The /companies index (ticket api#544).
+        get "browse", on: :collection, to: "libraries#browse", defaults: { library: "company" }
         get "library", on: :member, to: "libraries#show", defaults: { library: "company" }
         # Library Progress (spec api#539), behind the `library_progress`
         # Feature: a member's meters (ticket api#542) and the community side

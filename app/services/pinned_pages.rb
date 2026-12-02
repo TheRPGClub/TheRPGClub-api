@@ -30,6 +30,8 @@ module PinnedPages
     page("challenges", feature: "challenges"),
     page("games", feature: "game_index"),
     page("franchises"),
+    page("platforms"),
+    page("companies"),
     page("reviews", feature: "reviews"),
     page("releases", feature: "release_calendar"),
     page("achievements", feature: "achievement_hub"),

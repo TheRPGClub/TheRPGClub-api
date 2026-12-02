@@ -50,6 +50,14 @@ module Gamedb
 
     def done?(user_id, game_id) = counted.key?([ user_id.to_s, game_id.to_i ])
 
+    # Whether the member's Game Completion of the game counts on another
+    # Platform, strictly, whatever this tally's own rule: for a reader of
+    # many Platforms at once (the /platforms index) that would otherwise need
+    # a tally per Platform.
+    def done_on?(user_id, game_id, platform_id)
+      by_pair.fetch([ user_id.to_s, game_id.to_i ], []).any? { |completion| completion.platform_id == platform_id.to_i }
+    end
+
     # The most thorough type among the member's counted Completions of the
     # game; nil when it isn't completed.
     def completion_type(user_id, game_id)

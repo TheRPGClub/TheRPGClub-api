@@ -445,6 +445,78 @@ components:
       - other_add_ons
       description: Only GameDB games. Add-ons and Upcoming games are left out of every
         count.
+    LibraryTile:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: The platform_id or company_id.
+        name:
+          type: string
+        abbreviation:
+          type: string
+          nullable: true
+          description: IGDB's short Platform name; null for a Company.
+        games_count:
+          type: integer
+          description: The games out already, Add-ons aside.
+        upcoming_count:
+          type: integer
+          description: Games (not Add-ons) with no known date or a future one.
+        add_ons_count:
+          type: integer
+        first_year:
+          type: integer
+          nullable: true
+          description: The earliest year among the counted games.
+        latest_year:
+          type: integer
+          nullable: true
+          description: The latest year among the counted games.
+        covers:
+          type: array
+          maxItems: 3
+          description: 'Counted games with a cover: the most members completed first,
+            then newest.'
+          items:
+            type: object
+            properties:
+              game_id:
+                type: integer
+              title:
+                type: string
+              cover_url:
+                type: string
+            required:
+            - game_id
+            - title
+            - cover_url
+        progress:
+          type: object
+          properties:
+            done:
+              type: integer
+            total:
+              type: integer
+          required:
+          - done
+          - total
+          description: 'The viewer''s counted games completed of the total: on a Platform
+            only Game Completions recorded on it, on a Company any. Present only for
+            a signed-in member the `library_progress` Feature is open to.'
+      required:
+      - id
+      - name
+      - abbreviation
+      - games_count
+      - upcoming_count
+      - add_ons_count
+      - first_year
+      - latest_year
+      - covers
+      description: A Platform or Company with a game in its Library, counted as its
+        page counts (Add-ons and Upcoming games out of `games_count`); a Company counts
+        the games of the `role` asked for.
     LibraryProgressMeter:
       type: object
       properties:
@@ -7504,9 +7576,9 @@ components:
           description: 'Pinned Page keys the member can see right now, in their order:
             the club default (voting, games, members, news) until they save their
             own list. Keys: voting, gotm_history, goty, challenges, games, franchises,
-            reviews, releases, achievements, journals, members, news, codex, lists,
-            giveaways, feedback, patch_notes, roadmap, staff_desk, voting_console,
-            synonyms, live_events, public_reminders, feedback_review.'
+            platforms, companies, reviews, releases, achievements, journals, members,
+            news, codex, lists, giveaways, feedback, patch_notes, roadmap, staff_desk,
+            voting_console, synonyms, live_events, public_reminders, feedback_review.'
         customised:
           type: boolean
           description: Whether the member saved their own list. False while they follow
@@ -17866,6 +17938,127 @@ paths:
                       "$ref": "#/components/schemas/Company"
                   meta:
                     "$ref": "#/components/schemas/PaginationMeta"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+  "/api/v1/companies/browse":
+    get:
+      summary: Browse companies (the /companies index)
+      tags:
+      - Companies
+      description: 'Every Company with at least one GameDB game of the `role` in its
+        Library (GLOSSARY.md "Library"), as the /companies index shows it: its games
+        of that role counted as on its page (out already, Add-ons aside), Upcoming
+        games and Add-ons apart, the counted games'' first and latest years, and up
+        to three covers. Each tile has `progress` (the viewer''s games completed,
+        any Game Completion, of the total) only when the `library_progress` Feature
+        is open to the signed-in member. Members only, behind no Feature.'
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+        required: false
+        description: Case-insensitive search against the name.
+      - name: letter
+        in: query
+        schema:
+          type: string
+          enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          - G
+          - H
+          - I
+          - J
+          - K
+          - L
+          - M
+          - "N"
+          - O
+          - P
+          - Q
+          - R
+          - S
+          - T
+          - U
+          - V
+          - W
+          - X
+          - "Y"
+          - Z
+          - "#"
+        required: false
+        description: Names starting with this letter (any case, accents ignored),
+          or `#` for names that don't start with one. Anything else, a list included,
+          is 422 `invalid_letter`.
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - az
+          - games
+          - year
+          default: az
+        required: false
+        description: "`az` by name, `games` most counted games first, `year` by first
+          year, earliest first (a Library with only Upcoming games last)."
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - all
+          - developed
+          - published
+          default: developed
+        description: 'The games counted, as on the Company page: `developed` (default),
+          `published`, or `all` (each game once). Only Companies with a game in that
+          role are listed.'
+      - name: page
+        in: query
+        schema:
+          type: integer
+          default: 1
+          minimum: 1
+        required: false
+      - name: per
+        in: query
+        schema:
+          type: integer
+          default: 48
+          maximum: 120
+        required: false
+      responses:
+        '200':
+          description: company tiles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/LibraryTile"
+                  meta:
+                    "$ref": "#/components/schemas/PaginationMeta"
+        '422':
+          description: an unknown `sort` (`invalid_sort`), `role` (`invalid_role`)
+            or `letter` (`invalid_letter`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
         '401':
           description: unauthenticated
           content:
@@ -33785,6 +33978,113 @@ paths:
               required:
               - data
         required: true
+  "/api/v1/platforms/browse":
+    get:
+      summary: Browse platforms (the /platforms index)
+      tags:
+      - Platforms
+      description: 'Every Platform with at least one GameDB game in its Library (GLOSSARY.md
+        "Library"), as the /platforms index shows it: its games counted as on its
+        page (out already, Add-ons aside), Upcoming games and Add-ons apart, the counted
+        games'' first and latest years, and up to three covers. Each tile has `progress`
+        (the viewer''s games completed on that Platform, strictly, of the total) only
+        when the `library_progress` Feature is open to the signed-in member. Members
+        only, behind no Feature.'
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+        required: false
+        description: Case-insensitive search against the name and the abbreviation.
+      - name: letter
+        in: query
+        schema:
+          type: string
+          enum:
+          - A
+          - B
+          - C
+          - D
+          - E
+          - F
+          - G
+          - H
+          - I
+          - J
+          - K
+          - L
+          - M
+          - "N"
+          - O
+          - P
+          - Q
+          - R
+          - S
+          - T
+          - U
+          - V
+          - W
+          - X
+          - "Y"
+          - Z
+          - "#"
+        required: false
+        description: Names starting with this letter (any case, accents ignored),
+          or `#` for names that don't start with one. Anything else, a list included,
+          is 422 `invalid_letter`.
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - az
+          - games
+          - year
+          default: az
+        required: false
+        description: "`az` by name, `games` most counted games first, `year` by first
+          year, earliest first (a Library with only Upcoming games last)."
+      - name: page
+        in: query
+        schema:
+          type: integer
+          default: 1
+          minimum: 1
+        required: false
+      - name: per
+        in: query
+        schema:
+          type: integer
+          default: 48
+          maximum: 120
+        required: false
+      responses:
+        '200':
+          description: platform tiles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/LibraryTile"
+                  meta:
+                    "$ref": "#/components/schemas/PaginationMeta"
+        '422':
+          description: an unknown `sort` (`invalid_sort`) or `letter` (`invalid_letter`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/api/v1/platforms/{id}":
     parameters:
     - name: id
