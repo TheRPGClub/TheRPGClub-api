@@ -17,7 +17,9 @@ RSpec.describe "Library Progress meters", type: :request do
   let(:okami) { create(:game, title: "Okami", initial_release_date: Time.utc(2006, 4, 20)) }
   let(:shadow) { create(:game, title: "Shadow of the Colossus", initial_release_date: Time.utc(2005, 10, 18)) }
 
-  def meter(done, total, minutes) = { "done" => done, "total" => total, "playtime_minutes" => minutes }
+  def meter(done, total, minutes, played: 0)
+    { "done" => done, "played" => played, "total" => total, "playtime_minutes" => minutes }
+  end
 
   def on(platform, *games) = games.each { |game| create(:game_platform, game: game, platform: platform) }
 
@@ -56,6 +58,26 @@ RSpec.describe "Library Progress meters", type: :request do
       expect(game_row(data, okami)).to include("done" => true, "completion_type" => "Completionist",
         "playtime_minutes" => 600, "completed_elsewhere" => [])
       expect(game_row(data, shadow)).to include("done" => false, "completion_type" => nil, "playtime_minutes" => 0)
+    end
+
+    it "counts the games played here but not completed here in every meter" do
+      ico = create(:game, title: "Ico", initial_release_date: Time.utc(2001, 9, 24))
+      on(ps2, ico)
+      adventure = create(:genre, name: "Adventure")
+      fantasy = create(:theme, name: "Fantasy")
+      [ okami, shadow, ico ].each { |game| create(:game_genre, game: game, genre: adventure) }
+      GamedbGameTheme.create!(game: shadow, theme: fantasy)
+      complete(okami, on: ps2)
+      manual(okami, 60, on: ps2)
+      complete(shadow, on: ps5)
+      manual(shadow, 300, on: ps2)
+      manual(ico, 90, on: ps5)
+
+      meters = progress.fetch("meters")
+
+      expect(meters.fetch("library")).to eq(meter(1, 3, 360, played: 1))
+      expect(meters.fetch("genres").sole).to include(meter(1, 3, 360, played: 1))
+      expect(meters.fetch("themes").sole).to include(meter(0, 1, 300, played: 1))
     end
 
     it "counts the member's Completions here with no platform recorded, each one" do
@@ -107,9 +129,9 @@ RSpec.describe "Library Progress meters", type: :request do
 
       meters = progress.fetch("meters")
 
-      expect(meters.fetch("library")).to eq(meter(1, 3, 180))
+      expect(meters.fetch("library")).to eq(meter(1, 3, 180, played: 1))
       expect(meters.fetch("genres")).to eq([
-        { "genre_id" => adventure.genre_id, "name" => "Adventure", **meter(1, 3, 180) },
+        { "genre_id" => adventure.genre_id, "name" => "Adventure", **meter(1, 3, 180, played: 1) },
         { "genre_id" => rpg.genre_id, "name" => "Role-playing (RPG)", **meter(1, 1, 120) }
       ])
       expect(meters.fetch("themes")).to eq([
@@ -187,11 +209,11 @@ RSpec.describe "Library Progress meters", type: :request do
       complete(viewtiful)
       manual(shadow, 60)
 
-      expect(company_progress(capcom).dig("meters", "library")).to eq(meter(1, 2, 60))
+      expect(company_progress(capcom).dig("meters", "library")).to eq(meter(1, 2, 60, played: 1))
       expect(company_progress(capcom, role: "published").dig("meters", "library")).to eq(meter(2, 2, 0))
       all = company_progress(capcom, role: "all")
       expect(all).to include("role" => "all")
-      expect(all.dig("meters", "library")).to eq(meter(2, 3, 60))
+      expect(all.dig("meters", "library")).to eq(meter(2, 3, 60, played: 1))
       expect(all.fetch("games").pluck("game_id")).to eq([ viewtiful.game_id, shadow.game_id, okami.game_id ])
     end
 

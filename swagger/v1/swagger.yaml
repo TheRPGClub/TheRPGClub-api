@@ -496,14 +496,19 @@ components:
           properties:
             done:
               type: integer
+            played:
+              type: integer
             total:
               type: integer
           required:
           - done
+          - played
           - total
-          description: 'The viewer''s counted games completed of the total: on a Platform
-            only Game Completions recorded on it, on a Company any. Present only for
-            a signed-in member the `library_progress` Feature is open to.'
+          description: 'The viewer''s counted games completed of the total, and those
+            played but not completed (Playtime, no counted Game Completion): on a
+            Platform only Game Completions and Playtime recorded on it, on a Company
+            any. Present only for a signed-in member the `library_progress` Feature
+            is open to.'
       required:
       - id
       - name
@@ -522,16 +527,21 @@ components:
       properties:
         done:
           type: integer
+        played:
+          type: integer
         total:
           type: integer
         playtime_minutes:
           type: integer
       required:
       - done
+      - played
       - total
       - playtime_minutes
-      description: Games completed of `total`, a game counted once, and the member's
-        Playtime on them, under the page's counting rule. `total` 0 is an empty meter.
+      description: 'Games completed of `total`, a game counted once, the games played
+        but not completed (`played`: Playtime counted here, no counted Game Completion),
+        and the member''s Playtime on them, under the page''s counting rule. `total`
+        0 is an empty meter.'
     LibraryProgressGenreMeter:
       allOf:
       - "$ref": "#/components/schemas/LibraryProgressMeter"

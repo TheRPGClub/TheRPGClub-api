@@ -23,6 +23,7 @@ RSpec.describe Gamedb::ProgressTally do
       expect(tally.meter(member.user_id)).to eq(meter(1, 2, 120))
       expect(tally.completion_type(member.user_id, chrono.game_id)).to eq("Completionist")
       expect(tally.done?(member.user_id, secret.game_id)).to be(false)
+      expect(tally.played(member.user_id)).to eq(1)
     end
 
     it "leaves Add-ons out, even from a subset asked for by hand" do
@@ -125,6 +126,36 @@ RSpec.describe Gamedb::ProgressTally do
       create(:completion, user: create(:user), game: secret, platform_id: nil)
 
       expect(tally.without_platform(member.user_id)).to eq(2)
+    end
+
+    it "counts the games played here but not completed here: Playtime on the Platform, no counted Completion" do
+      create(:manual_playtime, user: member, game: chrono, platform: snes, minutes: 30)
+      create(:manual_playtime, user: member, game: secret, platform: snes, minutes: 60)
+      create(:completion, user: member, game: secret, platform_id: snes.platform_id)
+
+      expect(tally.played(member.user_id)).to eq(1)
+      expect(tally.played(member.user_id, among: [ secret.game_id ])).to eq(0)
+      expect(tally(on: switch).played(member.user_id)).to eq(0)
+    end
+
+    it "counts a game completed elsewhere but played here as played here" do
+      create(:completion, user: member, game: chrono, platform_id: switch.platform_id)
+      create(:manual_playtime, user: member, game: chrono, platform: snes, minutes: 30)
+
+      expect(tally.played(member.user_id)).to eq(1)
+      expect(tally(on: switch).played(member.user_id)).to eq(0)
+    end
+
+    it "says the member's Playtime on any one Platform, whatever the tally's rule" do
+      create(:manual_playtime, user: member, game: chrono, platform: snes, minutes: 30)
+      create(:manual_playtime, user: member, game: chrono, platform: nil, minutes: 700)
+      provider_set(member, provider: "steam", minutes: 900, label: "PC")
+      any = described_class.new([ chrono.game_id, secret.game_id ], user_ids: [ member.user_id ])
+
+      expect(any.minutes_on(member.user_id, chrono.game_id, snes.platform_id)).to eq(30)
+      expect(any.minutes_on(member.user_id, chrono.game_id, windows.platform_id)).to eq(900)
+      expect(any.minutes_on(member.user_id, secret.game_id, snes.platform_id)).to eq(0)
+      expect(tally.minutes_on(member.user_id, chrono.game_id, windows.platform_id)).to eq(900)
     end
   end
 
