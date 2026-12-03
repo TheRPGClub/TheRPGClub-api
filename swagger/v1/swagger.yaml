@@ -8440,20 +8440,24 @@ components:
           required:
           - done
           - total
-          description: How many of the Library's games at least one current member
-            has completed (on this Platform, for a Platform).
+          description: How many of the Library's games (those of the genre or theme,
+            when filtered) at least one current member has completed (on this Platform,
+            for a Platform).
         members:
           type: array
           items:
             "$ref": "#/components/schemas/LibraryCommunityMember"
           description: Every current member with a Game Completion or Playtime counted
-            here, by games completed, then Playtime, then user id.
+            here, by games completed, then Playtime, then user id. With `genre_id`
+            or `theme_id`, the members with one on the genre's or theme's games, ranked
+            and metered over those games.
         games:
           type: array
           items:
             "$ref": "#/components/schemas/LibraryCommunityGame"
           description: The Library's games out already, Add-ons aside, in the Games
-            view's order.
+            view's order. With `genre_id` or `theme_id`, only those carrying that
+            genre or theme.
       required:
       - club
       - members
@@ -28881,19 +28885,87 @@ paths:
         Game Completion or Playtime counted here, by games completed, then Playtime)
         and the wall of who completed each game. Upcoming games and Add-ons are left
         out. Each `user` carries their avatar (`discord_avatar` hash and the stored
-        `avatar_url` path). Not paginated. Platform counting is strict: only Game
-        Completions recorded on the Platform, and only Playtime attributable to it
-        (Manual Playtime on it, Provider figures whose platform resolves to it).'
+        `avatar_url` path). Not paginated. `genre_id` or `theme_id` (one at most)
+        narrows the club meter, the leaderboard and the wall to the counted games
+        carrying that genre or theme: members are re-ranked by their meter over those
+        games, and only those with a Game Completion or Playtime counted on them are
+        listed. A genre or theme none of the games carries answers an empty community,
+        not a 404. Platform counting is strict: only Game Completions recorded on
+        the Platform, and only Playtime attributable to it (Manual Playtime on it,
+        Provider figures whose platform resolves to it).'
+      parameters:
+      - name: genre_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+        description: Narrow to the games of this GamedbGenre. Not with `theme_id`.
+      - name: theme_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+        description: Narrow to the games of this GamedbTheme. Not with `genre_id`.
       responses:
         '200':
           description: community
           content:
             application/json:
+              examples:
+                narrowed_to_a_genre:
+                  value:
+                    data:
+                      club:
+                        done: 1
+                        total: 2
+                      members:
+                      - user:
+                          user_id: '200000000000000001'
+                          username: sol
+                          global_name: Sol
+                          discord_avatar:
+                          is_bot: false
+                          role_admin: false
+                          role_moderator: false
+                          role_regular: true
+                          role_dev: false
+                          role_member: true
+                          role_newcomer: false
+                          server_left_at:
+                          avatar_url: "/api/v1/users/200000000000000001/avatar"
+                        meter:
+                          done: 1
+                          total: 2
+                          playtime_minutes: 900
+                      games:
+                      - game_id: 17
+                        title: Rogue Galaxy
+                        cover_url:
+                        date: '2005-12-08'
+                        date_precision: day
+                        completed_by: []
+                      - game_id: 41
+                        title: Persona 4
+                        cover_url:
+                        date: '2008-07-10'
+                        date_precision: day
+                        completed_by:
+                        - '200000000000000001'
+                  summary: Narrowed to a genre (`genre_id`)
               schema:
                 type: object
                 properties:
                   data:
                     "$ref": "#/components/schemas/LibraryCommunity"
+        '422':
+          description: both `genre_id` and `theme_id`, or one that is not a positive
+            integer (`invalid_filter`)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
         '404':
           description: unknown platform, or the Feature is not open to the caller
           content:
@@ -28923,8 +28995,13 @@ paths:
         Game Completion or Playtime counted here, by games completed, then Playtime)
         and the wall of who completed each game. Upcoming games and Add-ons are left
         out. Each `user` carries their avatar (`discord_avatar` hash and the stored
-        `avatar_url` path). Not paginated. Any Game Completion and all Playtime of
-        a game count, whatever the platform.'
+        `avatar_url` path). Not paginated. `genre_id` or `theme_id` (one at most)
+        narrows the club meter, the leaderboard and the wall to the counted games
+        carrying that genre or theme: members are re-ranked by their meter over those
+        games, and only those with a Game Completion or Playtime counted on them are
+        listed. A genre or theme none of the games carries answers an empty community,
+        not a 404. Any Game Completion and all Playtime of a game count, whatever
+        the platform.'
       parameters:
       - name: role
         in: query
@@ -28937,18 +29014,74 @@ paths:
           - published
           default: developed
         description: "`developed` (default), `published`, or `all` (each game once)."
+      - name: genre_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+        description: Narrow to the games of this GamedbGenre. Not with `theme_id`.
+      - name: theme_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+        description: Narrow to the games of this GamedbTheme. Not with `genre_id`.
       responses:
         '200':
           description: community
           content:
             application/json:
+              examples:
+                narrowed_to_a_genre:
+                  value:
+                    data:
+                      club:
+                        done: 1
+                        total: 2
+                      members:
+                      - user:
+                          user_id: '200000000000000001'
+                          username: sol
+                          global_name: Sol
+                          discord_avatar:
+                          is_bot: false
+                          role_admin: false
+                          role_moderator: false
+                          role_regular: true
+                          role_dev: false
+                          role_member: true
+                          role_newcomer: false
+                          server_left_at:
+                          avatar_url: "/api/v1/users/200000000000000001/avatar"
+                        meter:
+                          done: 1
+                          total: 2
+                          playtime_minutes: 900
+                      games:
+                      - game_id: 17
+                        title: Rogue Galaxy
+                        cover_url:
+                        date: '2005-12-08'
+                        date_precision: day
+                        completed_by: []
+                      - game_id: 41
+                        title: Persona 4
+                        cover_url:
+                        date: '2008-07-10'
+                        date_precision: day
+                        completed_by:
+                        - '200000000000000001'
+                  summary: Narrowed to a genre (`genre_id`)
               schema:
                 type: object
                 properties:
                   data:
                     "$ref": "#/components/schemas/LibraryCommunity"
         '422':
-          description: unknown role (`invalid_role`)
+          description: unknown role (`invalid_role`), or both `genre_id` and `theme_id`,
+            or one that is not a positive integer (`invalid_filter`)
           content:
             application/json:
               schema:

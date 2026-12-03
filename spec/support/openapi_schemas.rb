@@ -2684,16 +2684,18 @@ module OpenapiSchemas
       LibraryCommunity: obj(
         _required: %w[club members games],
         club: obj(
-          _description: "How many of the Library's games at least one current member has completed (on this " \
-                        "Platform, for a Platform).",
+          _description: "How many of the Library's games (those of the genre or theme, when filtered) at " \
+                        "least one current member has completed (on this Platform, for a Platform).",
           done: int, total: int
         ),
         members: array_of("LibraryCommunityMember").merge(
           description: "Every current member with a Game Completion or Playtime counted here, by games " \
-                       "completed, then Playtime, then user id."
+                       "completed, then Playtime, then user id. With `genre_id` or `theme_id`, the members " \
+                       "with one on the genre's or theme's games, ranked and metered over those games."
         ),
         games: array_of("LibraryCommunityGame").merge(
-          description: "The Library's games out already, Add-ons aside, in the Games view's order."
+          description: "The Library's games out already, Add-ons aside, in the Games view's order. With " \
+                       "`genre_id` or `theme_id`, only those carrying that genre or theme."
         )
       ),
       # HiddenPlatformsController (spec api#421, ticket api#427). A member's

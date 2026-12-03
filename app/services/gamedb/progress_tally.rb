@@ -27,6 +27,7 @@ module Gamedb
   #   tally.meter(user_id, among: rpgs)   # the same over some of the games
   #   tally.played(user_id)               # played, not completed, here
   #   tally.leaderboard                   # [{ user, meter }], ranked
+  #   tally.leaderboard(among: rpgs)      # the same over some of the games
   #   tally.completers(game_id)           # who completed it
   #   tally.club_meter                    # { done, total }
   class ProgressTally
@@ -121,10 +122,14 @@ module Gamedb
     end
 
     # The leaderboard: `[{ user, meter }]` for the current members with
-    # progress here, ranked by ProgressTally.rank_key.
-    def leaderboard
-      members.map { |user| { user: user, meter: meter(user.user_id) } }
-        .sort_by { |row| self.class.rank_key(row[:meter][:done], row[:meter][:playtime_minutes], row[:user].user_id) }
+    # progress here, ranked by ProgressTally.rank_key. With `among` (a Library
+    # filtered to a genre or theme, spec api#539), each meter is over those of
+    # `among` in the tally, and only the members with a counted completion or
+    # Playtime among them are on it.
+    def leaderboard(among: nil)
+      rows = members.map { |user| { user: user, meter: meter(user.user_id, among: among) } }
+      rows = rows.select { |row| row[:meter][:done].positive? || row[:meter][:playtime_minutes].positive? } if among
+      rows.sort_by { |row| self.class.rank_key(row[:meter][:done], row[:meter][:playtime_minutes], row[:user].user_id) }
     end
 
     # The current members whose Game Completion of the game counts here.
