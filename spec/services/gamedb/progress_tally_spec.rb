@@ -200,6 +200,29 @@ RSpec.describe Gamedb::ProgressTally do
       expect(board.map { |row| row[:user].user_id }).to eq([ first.user_id, second.user_id, zed.user_id ])
     end
 
+    it "ranks a leaderboard over some of the games, leaving out the members with no progress among them" do
+      complete(member, chrono)
+      complete(member, secret)
+      complete(ivo, secret)
+      create(:manual_playtime, user: ivo, game: secret, platform: ps2, minutes: 30)
+      create(:manual_playtime, user: zed, game: secret, platform: ps2, minutes: 5)
+      complete(create(:user), chrono)
+      create(:manual_playtime, user: create(:user), game: secret, platform: ps5, minutes: 999)
+      complete(gone, secret)
+
+      tally = described_class.new(ids, platform_id: ps2.platform_id)
+      board = tally.leaderboard(among: [ secret.game_id ])
+
+      expect(board.map { |row| [ row[:user].user_id, row[:meter] ] }).to eq([
+        [ ivo.user_id, meter(1, 1, 30) ],
+        [ member.user_id, meter(1, 1, 0) ],
+        [ zed.user_id, meter(0, 1, 5) ]
+      ])
+      expect(tally.leaderboard(among: [])).to eq([])
+      expect(tally.leaderboard.size).to eq(4)
+      expect(tally.game_ids).to eq(ids)
+    end
+
     it "says which current members completed each game, and how many games any of them has" do
       complete(member, chrono)
       complete(ivo, chrono)

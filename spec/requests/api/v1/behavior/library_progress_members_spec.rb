@@ -27,8 +27,8 @@ RSpec.describe "Library Progress members", type: :request do
     create(:manual_playtime, user: user, game: game, platform: on, minutes: minutes)
   end
 
-  def community(platform = ps2, as: member)
-    get "/api/v1/platforms/#{platform.platform_id}/progress/members", headers: auth_headers_for(as)
+  def community(platform = ps2, as: member, params: {})
+    get "/api/v1/platforms/#{platform.platform_id}/progress/members", params: params, headers: auth_headers_for(as)
     expect(response).to have_http_status(:ok)
     json.fetch("data")
   end
@@ -146,6 +146,88 @@ RSpec.describe "Library Progress members", type: :request do
 
       expect(response).to have_http_status(:not_found)
     end
+
+    describe "narrowed to a genre or theme" do
+      let(:rpg) { create(:genre, name: "Role-playing (RPG)") }
+      let(:fantasy) { create(:theme, name: "Fantasy") }
+      let(:ivo) { create(:user) }
+      let(:sol) { create(:user) }
+      let(:zed) { create(:user) }
+
+      before do
+        [ ico, persona ].each { |game| create(:game_genre, game: game, genre: rpg) }
+        GamedbGameTheme.create!(game: okami, theme: fantasy)
+        complete(member, ico)
+        manual(member, ico, 600)
+        complete(ivo, ico)
+        complete(ivo, okami)
+        complete(sol, persona)
+        manual(sol, persona, 900)
+        manual(sol, okami, 120, on: ps5)
+        manual(zed, okami, 300)
+      end
+
+      def ids(rows) = rows.map { |row| row.dig("user", "user_id") }
+
+      it "re-ranks the leaderboard over the genre's games and narrows the club meter and the wall" do
+        expect(ids(community.fetch("members"))).to eq([ ivo, sol, member, zed ].map(&:user_id))
+
+        data = community(params: { genre_id: rpg.genre_id })
+
+        expect(data.fetch("club")).to eq("done" => 2, "total" => 2)
+        expect(data.fetch("members").map { |row| [ row.dig("user", "user_id"), row.fetch("meter") ] }).to eq([
+          [ sol.user_id, { "done" => 1, "total" => 2, "playtime_minutes" => 900 } ],
+          [ member.user_id, { "done" => 1, "total" => 2, "playtime_minutes" => 600 } ],
+          [ ivo.user_id, { "done" => 1, "total" => 2, "playtime_minutes" => 0 } ]
+        ])
+        expect(data.fetch("members").first.fetch("user")).to include("avatar_url" => "/api/v1/users/#{sol.user_id}/avatar")
+        expect(data.fetch("games")).to match([
+          include("game_id" => ico.game_id, "completed_by" => [ member.user_id, ivo.user_id ]),
+          include("game_id" => persona.game_id, "completed_by" => [ sol.user_id ])
+        ])
+      end
+
+      it "narrows to a theme, keeping a member with only Playtime on its games" do
+        data = community(params: { theme_id: fantasy.theme_id })
+
+        expect(data.fetch("club")).to eq("done" => 1, "total" => 1)
+        expect(data.fetch("members").map { |row| [ row.dig("user", "user_id"), row.fetch("meter") ] }).to eq([
+          [ ivo.user_id, { "done" => 1, "total" => 1, "playtime_minutes" => 0 } ],
+          [ zed.user_id, { "done" => 0, "total" => 1, "playtime_minutes" => 300 } ]
+        ])
+        expect(data.fetch("games")).to match([ include("game_id" => okami.game_id, "completed_by" => [ ivo.user_id ]) ])
+      end
+
+      it "answers empty for a genre no counted game carries, or one that doesn't exist" do
+        elsewhere = create(:genre, name: "Racing")
+        create(:game_genre, game: game_on(ps5, "Gran Turismo", 1997), genre: elsewhere)
+        empty = { "club" => { "done" => 0, "total" => 0 }, "members" => [], "games" => [] }
+
+        expect(community(params: { genre_id: elsewhere.genre_id })).to eq(empty)
+        expect(community(params: { theme_id: 987_654_321 })).to eq(empty)
+      end
+
+      it "treats a blank filter as none" do
+        expect(community(params: { genre_id: "", theme_id: "" })).to eq(community)
+      end
+
+      it "refuses both at once, or a value that isn't a positive integer" do
+        [ { genre_id: rpg.genre_id, theme_id: fantasy.theme_id }, { genre_id: "rpg" }, { genre_id: "0" },
+          { theme_id: "-4" }, { genre_id: "1.5" }, { genre_id: [ rpg.genre_id ] },
+          { theme_id: "99999999999999999999" } ].each do |params|
+          get "/api/v1/platforms/#{ps2.platform_id}/progress/members", params: params, headers: auth_headers_for(member)
+
+          expect(response).to have_http_status(:unprocessable_content), "#{params} got #{response.status}"
+          expect(json).to include("error" => "invalid_filter", "message" => a_kind_of(String))
+        end
+      end
+
+      it "is not found for an unknown Platform before refusing a bad filter" do
+        get "/api/v1/platforms/0/progress/members", params: { genre_id: "rpg" }, headers: auth_headers_for(member)
+
+        expect(response).to have_http_status(:not_found)
+      end
+    end
   end
 
   describe "GET /companies/:id/progress/members" do
@@ -163,8 +245,8 @@ RSpec.describe "Library Progress members", type: :request do
       complete(ivo, published, on: ps5)
     end
 
-    def company_community(role: nil)
-      get "/api/v1/companies/#{atlus.company_id}/progress/members", params: { role: role }.compact,
+    def company_community(role: nil, **filter)
+      get "/api/v1/companies/#{atlus.company_id}/progress/members", params: { role: role, **filter }.compact,
         headers: auth_headers_for(member)
       expect(response).to have_http_status(:ok)
       json.fetch("data")
@@ -197,6 +279,32 @@ RSpec.describe "Library Progress members", type: :request do
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(json).to include("error" => "invalid_role")
+    end
+
+    it "narrows the role's Library to a genre, counting any Game Completion" do
+      rpg = create(:genre)
+      create(:game_genre, game: published, genre: rpg)
+
+      expect(company_community(genre_id: rpg.genre_id))
+        .to eq("club" => { "done" => 0, "total" => 0 }, "members" => [], "games" => [])
+
+      data = company_community(role: "all", genre_id: rpg.genre_id)
+
+      expect(data.fetch("club")).to eq("done" => 1, "total" => 1)
+      expect(data.fetch("members")).to match([
+        include("user" => include("user_id" => ivo.user_id), "meter" => { "done" => 1, "total" => 1, "playtime_minutes" => 0 })
+      ])
+      expect(data.fetch("games")).to match([ include("game_id" => published.game_id, "completed_by" => [ ivo.user_id ]) ])
+    end
+
+    it "refuses a bad filter, and an unknown Company comes first" do
+      get "/api/v1/companies/#{atlus.company_id}/progress/members", params: { genre_id: 1, theme_id: 2 },
+        headers: auth_headers_for(member)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json).to include("error" => "invalid_filter")
+
+      get "/api/v1/companies/0/progress/members", params: { genre_id: 1, theme_id: 2 }, headers: auth_headers_for(member)
+      expect(response).to have_http_status(:not_found)
     end
   end
 
@@ -257,6 +365,23 @@ RSpec.describe "Library Progress members", type: :request do
 
       expect(many).to eq(few)
       expect(json.dig("data", "members").size).to eq(30)
+      expect(json.dig("data", "club")).to eq("done" => 100, "total" => 200)
+    end
+
+    it "stays bounded narrowed to a genre" do
+      small = create(:platform)
+      large = create(:platform)
+      library(small, games: 2, members: 1)
+      library(large, games: 200, members: 30)
+      genre = create(:genre)
+      GamedbGameGenre.insert_all!(GamedbGamePlatform.where(platform_id: [ small.platform_id, large.platform_id ])
+        .pluck(:game_id).map { |game_id| { game_id: game_id, genre_id: genre.genre_id } })
+      community(small, params: { genre_id: genre.genre_id })
+
+      few = queries { community(small, params: { genre_id: genre.genre_id }) }
+      many = queries { community(large, params: { genre_id: genre.genre_id }) }
+
+      expect(many).to eq(few)
       expect(json.dig("data", "club")).to eq("done" => 100, "total" => 200)
     end
   end
