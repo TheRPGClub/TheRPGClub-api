@@ -10768,6 +10768,46 @@ paths:
               required:
               - alert
         required: true
+  "/api/v1/achievement_sets/search":
+    get:
+      summary: Search unlinked Achievement Sets
+      tags:
+      - Achievement Sets
+      description: Admin-only (a role_admin member or a dev; the service token is
+        refused). Returns unlinked Achievement Sets whose title contains `q` (case-insensitive),
+        ordered by title, capped at 25, for linking a wild set from the game edit
+        page. A blank `q` returns an empty list.
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+        required: false
+        description: Title fragment to search for. Blank returns no sets.
+      responses:
+        '200':
+          description: unlinked sets matching q
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/AchievementSet"
+        '401':
+          description: unauthenticated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '403':
+          description: 'forbidden: caller is not an admin'
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Error"
   "/api/v1/achievement_sets/{id}":
     parameters:
     - name: id

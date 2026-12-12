@@ -80,7 +80,9 @@ Rails.application.routes.draw do
       # Achievement Hub: the community feed (api-09), the set page (api-09)
       # and the admin-only manual fix for a set's GameDB link (api-08).
       get "achievements/feed", to: "achievements#feed"
-      resources :achievement_sets, only: %i[show update]
+      resources :achievement_sets, only: %i[show update] do
+        get "search", on: :collection, to: "achievement_sets#search"
+      end
 
       # Each Platform's and Company's Library (spec api#539).
       resources :platforms, only: %i[index show create] do

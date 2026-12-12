@@ -13,7 +13,7 @@ module Api
 
       include AchievementReadParams
 
-      before_action :require_admin!, only: %i[update]
+      before_action :require_admin!, only: %i[update search]
 
       # The set and every non-removed Achievement in display order. With
       # `user_id`, each carries that member's Unlock state, the member's
@@ -43,6 +43,19 @@ module Api
             "removed_achievements" => SetAchievementResource.new(removed, params: achievement_params).serializable_hash
           )
         }
+      end
+
+      # GET /api/v1/achievement_sets/search?q=
+      # Admin-only: unlinked sets whose title contains `q` (case-insensitive),
+      # for linking a wild set from the game edit page. Capped at 25.
+      def search
+        q = params[:q].to_s.strip
+        return render(json: { data: [] }) if q.blank?
+
+        records = AchievementSet.where(game_id: nil)
+          .where("title ILIKE ?", "%#{AchievementSet.sanitize_sql_like(q)}%")
+          .order(Arel.sql("LOWER(title) ASC, id ASC")).limit(25)
+        render json: { data: AchievementSetResource.new(records).serializable_hash }
       end
 
       # PATCH /api/v1/achievement_sets/:id
