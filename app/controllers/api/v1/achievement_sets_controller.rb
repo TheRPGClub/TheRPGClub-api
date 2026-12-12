@@ -13,7 +13,7 @@ module Api
 
       include AchievementReadParams
 
-      before_action :require_admin!, only: %i[update]
+      before_action :require_admin!, only: %i[update search]
 
       # The set and every non-removed Achievement in display order. With
       # `user_id`, each carries that member's Unlock state, the member's
@@ -45,6 +45,19 @@ module Api
         }
       end
 
+      # GET /api/v1/achievement_sets/search?q=
+      # Admin-only: unlinked sets whose title contains `q` (case-insensitive),
+      # for linking a wild set from the game edit page. Capped at 25.
+      def search
+        q = params[:q].to_s.strip
+        return render(json: { data: [] }) if q.blank?
+
+        records = AchievementSet.where(game_id: nil)
+          .where("title ILIKE ?", "%#{AchievementSet.sanitize_sql_like(q)}%")
+          .order(Arel.sql("LOWER(title) ASC, id ASC")).limit(25)
+        render json: { data: AchievementSetResource.new(records).serializable_hash }
+      end
+
       # PATCH /api/v1/achievement_sets/:id
       # Body: { "data": { "game_id": <gamedb_games.game_id | null> } }
       def update
@@ -57,7 +70,14 @@ module Api
           return render json: { error: "game not found" }, status: :unprocessable_entity
         end
 
-        set.update!(game_id:)
+        AchievementSet.transaction do
+          set.update!(game_id:)
+
+          if set.steam?
+            map = RpgClubSteamAppGamedbMap.find_or_initialize_by(steam_app_id: set.external_id.to_i)
+            map.update!(gamedb_game_id: game_id, status: game_id ? "mapped" : "skipped")
+          end
+        end
         render json: { data: AchievementSetLinkResource.new(set).serializable_hash }
       end
 

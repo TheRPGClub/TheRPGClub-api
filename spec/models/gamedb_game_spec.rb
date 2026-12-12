@@ -16,4 +16,19 @@ RSpec.describe GamedbGame do
     expect(described_class.where("title ILIKE ?", "%#{tag}%").order(:title).pluck(:title))
       .to eq([ "#{tag} Hat in Time, A", "#{tag} Kingdom Hearts", "#{tag} Last Guardian, The" ])
   end
+
+  it "enqueues a relink of unlinked Achievement Sets once it is created" do
+    game = nil
+
+    expect { game = described_class.create!(title: "Relink #{SecureRandom.hex(3)}") }
+      .to have_enqueued_job(Achievements::RelinkUnlinkedSetsJob)
+    expect(Achievements::RelinkUnlinkedSetsJob).to have_been_enqueued.with(game)
+  end
+
+  it "does not enqueue a relink on update" do
+    game = described_class.create!(title: "Relink #{SecureRandom.hex(3)}")
+
+    expect { game.update!(title: "Renamed #{SecureRandom.hex(3)}") }
+      .not_to have_enqueued_job(Achievements::RelinkUnlinkedSetsJob)
+  end
 end
