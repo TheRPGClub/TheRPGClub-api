@@ -7,7 +7,7 @@ module Achievements
   #   row (mapped links, skipped stays unlinked); without a row the set falls
   #   back to title matching, then to IGDB auto-create (Imports::IgdbCandidateSearch
   #   + Imports::IgdbGameResolver) when exactly one IGDB hit exactly matches
-  #   the title.
+  #   the title. The IGDB step is skipped when `auto_create_igdb: false`.
   # - RetroAchievements and PSN: title matching through the import matcher
   #   (Imports::CandidateFinder + TitleNormalizer.exact_match?).
   #
@@ -27,10 +27,11 @@ module Achievements
       AchievementSet.where(game_id: nil).find_each.count { |set| call(set).game_id.present? }
     end
 
-    def initialize(set, candidate_search: nil, game_resolver: nil)
+    def initialize(set, candidate_search: nil, game_resolver: nil, auto_create_igdb: true)
       @set = set
       @candidate_search = candidate_search
       @game_resolver = game_resolver
+      @auto_create_igdb = auto_create_igdb
     end
 
     def call
@@ -45,9 +46,11 @@ module Achievements
 
     def steam_game_id
       map = RpgClubSteamAppGamedbMap.find_by(steam_app_id: @set.external_id.to_i)
-      return title_game_id || igdb_game_id if map.nil?
-
-      map.gamedb_game_id if map.status == "mapped" && GamedbGame.exists?(game_id: map.gamedb_game_id)
+      if map.nil?
+        title_game_id || (@auto_create_igdb ? igdb_game_id : nil)
+      else
+        map.gamedb_game_id if map.status == "mapped" && GamedbGame.exists?(game_id: map.gamedb_game_id)
+      end
     end
 
     # Steam sets only, reached only with no map row and no title match:

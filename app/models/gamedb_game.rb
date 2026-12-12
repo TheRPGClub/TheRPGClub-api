@@ -246,6 +246,10 @@ class GamedbGame < ApplicationRecord
 
   before_validation { self.title = Gamedb::TitleArticle.to_end(title) if title_changed? && title }
 
+  # A newly created game may be the match wild Achievement Sets were waiting
+  # for; see Achievements::RelinkUnlinkedSetsJob.
+  after_create_commit { Achievements::RelinkUnlinkedSetsJob.perform_later(self) }
+
   validates :title, presence: true
 
   def cover_url

@@ -211,6 +211,31 @@ RSpec.describe Achievements::LinkSetToGame do
       expect(set.reload.game_id).to be_nil
     end
 
+    it "links by title without searching IGDB when auto_create_igdb is false" do
+      title = "Title Only #{SecureRandom.hex(3)}"
+      game = create(:game, title: title)
+      set = create(:achievement_set, provider: "steam", title: title)
+      candidate_search = instance_double(Imports::IgdbCandidateSearch)
+      expect(candidate_search).not_to receive(:search)
+      game_resolver = instance_double(Imports::IgdbGameResolver)
+
+      described_class.call(set, candidate_search: candidate_search, game_resolver: game_resolver, auto_create_igdb: false)
+
+      expect(set.reload.game_id).to eq(game.game_id)
+    end
+
+    it "leaves the set unlinked without searching IGDB when auto_create_igdb is false and nothing title-matches" do
+      title = "No Title Match #{SecureRandom.hex(3)}"
+      set = create(:achievement_set, provider: "steam", title: title)
+      candidate_search = instance_double(Imports::IgdbCandidateSearch)
+      expect(candidate_search).not_to receive(:search)
+      game_resolver = instance_double(Imports::IgdbGameResolver)
+
+      described_class.call(set, candidate_search: candidate_search, game_resolver: game_resolver, auto_create_igdb: false)
+
+      expect(set.reload.game_id).to be_nil
+    end
+
     it "leaves the set unlinked without raising when IGDB search raises RequestError" do
       title = "Search Fails #{SecureRandom.hex(3)}"
       set = create(:achievement_set, provider: "steam", title: title)
