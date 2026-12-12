@@ -5,7 +5,9 @@ module Achievements
   #
   # - Steam: the global `rpg_club_steam_app_gamedb_map` decides when it has a
   #   row (mapped links, skipped stays unlinked); without a row the set falls
-  #   back to title matching.
+  #   back to title matching, then to IGDB auto-create (Imports::IgdbCandidateSearch
+  #   + Imports::IgdbGameResolver) when exactly one IGDB hit exactly matches
+  #   the title.
   # - RetroAchievements and PSN: title matching through the import matcher
   #   (Imports::CandidateFinder + TitleNormalizer.exact_match?).
   #
@@ -15,8 +17,8 @@ module Achievements
   # `game_id` nil. A set that is already linked is never relinked here; manual
   # fixes go through the admin PATCH endpoint.
   class LinkSetToGame
-    def self.call(set)
-      new(set).call
+    def self.call(set, **)
+      new(set, **).call
     end
 
     # Retries every unlinked set (the `achievements:link_sets` rake task).
@@ -25,8 +27,10 @@ module Achievements
       AchievementSet.where(game_id: nil).find_each.count { |set| call(set).game_id.present? }
     end
 
-    def initialize(set)
+    def initialize(set, candidate_search: nil, game_resolver: nil)
       @set = set
+      @candidate_search = candidate_search
+      @game_resolver = game_resolver
     end
 
     def call
@@ -41,13 +45,53 @@ module Achievements
 
     def steam_game_id
       map = RpgClubSteamAppGamedbMap.find_by(steam_app_id: @set.external_id.to_i)
-      return title_game_id if map.nil?
+      return title_game_id || igdb_game_id if map.nil?
 
       map.gamedb_game_id if map.status == "mapped" && GamedbGame.exists?(game_id: map.gamedb_game_id)
     end
 
+    # Steam sets only, reached only with no map row and no title match:
+    # search IGDB for the title and proceed only when exactly one distinct
+    # igdb_id exactly matches it. An already-imported hit links straight to
+    # its GameDB game; otherwise the resolver imports it from IGDB and a
+    # mapped steam map row is written for the appid. Failures leave the set
+    # unlinked; linking must never break or block a sync.
+    def igdb_game_id
+      hits = candidate_search.search(@set.title)
+      exact_hits = hits.select { |hit| Imports::TitleNormalizer.exact_match?(@set.title, hit[:name]) }
+      unique_hits = exact_hits.uniq { |hit| hit[:igdb_id] }
+      return nil unless unique_hits.size == 1
+
+      hit = unique_hits.first
+      return GamedbGame.find_by(igdb_id: hit[:igdb_id])&.game_id if hit[:already_imported]
+
+      resolve_igdb_hit(hit)
+    rescue Igdb::Client::ConfigurationError, Igdb::Client::RequestError, *Imports::IgdbGameResolver::IMAGE_ERRORS => error
+      Rails.logger.warn("[Achievements::LinkSetToGame] IGDB auto-create failed for set #{@set.id} " \
+        "(#{@set.provider} #{@set.external_id}): #{error.class}: #{error.message}")
+      nil
+    end
+
+    def resolve_igdb_hit(hit)
+      result = game_resolver.resolve(hit[:igdb_id])
+      return nil unless result.ok? && result.game
+
+      map = RpgClubSteamAppGamedbMap.find_or_initialize_by(steam_app_id: @set.external_id.to_i)
+      map.update!(gamedb_game_id: result.game.game_id, status: "mapped")
+      result.game.game_id
+    end
+
     def title_game_id
       Imports::UniqueTitleMatch.call(@set.title).game_id
+    end
+
+    # Built lazily, so sets that link by map row or title never build them.
+    def candidate_search
+      @candidate_search ||= Imports::IgdbCandidateSearch.new
+    end
+
+    def game_resolver
+      @game_resolver ||= Imports::IgdbGameResolver.new
     end
   end
 end
