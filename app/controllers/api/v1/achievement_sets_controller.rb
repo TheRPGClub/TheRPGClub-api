@@ -57,7 +57,14 @@ module Api
           return render json: { error: "game not found" }, status: :unprocessable_entity
         end
 
-        set.update!(game_id:)
+        AchievementSet.transaction do
+          set.update!(game_id:)
+
+          if set.steam?
+            map = RpgClubSteamAppGamedbMap.find_or_initialize_by(steam_app_id: set.external_id.to_i)
+            map.update!(gamedb_game_id: game_id, status: game_id ? "mapped" : "skipped")
+          end
+        end
         render json: { data: AchievementSetLinkResource.new(set).serializable_hash }
       end
 
