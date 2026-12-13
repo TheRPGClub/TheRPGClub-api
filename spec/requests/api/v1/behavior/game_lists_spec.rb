@@ -63,9 +63,60 @@ RSpec.describe "api/v1/game_lists behavior", type: :request do
       expect(json.fetch("message")).to eq("name must be text")
       expect(GameList.count).to eq(0)
     end
+  end
 
-    it "refuses a signed-out visitor" do
+  describe "reading Game Lists signed out" do
+    let!(:club_list) { create(:game_list, owner: nil, name: "Club Soulslikes") }
+    let!(:members_list) { create(:game_list, owner: member, name: "Souls I love") }
+    let!(:secret) { create(:game_list, owner: member, name: "Guilty pleasures", visibility: "private") }
+
+    it "shows a Visitor a Members-visible list, with no edit rights" do
+      get "/api/v1/game_lists/#{members_list.id}"
+
+      expect(response).to have_http_status(:ok)
+      expect(json.fetch("data")).to include("id" => members_list.id, "name" => "Souls I love",
+        "visibility" => "members")
+      expect(json.dig("data", "viewer")).to eq("can_edit" => false, "can_delete" => false)
+    end
+
+    it "does not show a Visitor a Private list" do
+      get "/api/v1/game_lists/#{secret.id}"
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "lists a Visitor the club and Members-visible Game Lists only" do
       get "/api/v1/game_lists"
+
+      expect(response).to have_http_status(:ok)
+      expect(json.fetch("data").map { |list| list["id"] }).to eq([ club_list.id, members_list.id ])
+      expect(json.fetch("data").map { |list| list["viewer"] }).to all(eq("can_edit" => false, "can_delete" => false))
+
+      get "/api/v1/users/#{member.user_id}/game_lists"
+      expect(json.fetch("data").map { |list| list["id"] }).to eq([ members_list.id ])
+
+      game = create(:game)
+      [ club_list, members_list, secret ].each do |list|
+        create(:game_list_entry, game_list: list, game: game, position: 1)
+      end
+      get "/api/v1/games/#{game.game_id}/game_lists"
+      expect(json.fetch("data").map { |list| list["id"] }).to eq([ club_list.id, members_list.id ])
+    end
+
+    it "still lets the owner and the bot read a Private list as before" do
+      get "/api/v1/game_lists/#{secret.id}", headers: auth_headers_for(member)
+      expect(response).to have_http_status(:ok)
+
+      get "/api/v1/game_lists/#{secret.id}", params: { acting_user_id: member.user_id }, headers: service_headers
+      expect(response).to have_http_status(:ok)
+      expect(json.dig("data", "viewer")).to eq("can_edit" => true, "can_delete" => true)
+    end
+
+    it "still needs a sign-in to write" do
+      post "/api/v1/game_lists", params: { data: { name: "Signed out" } }, as: :json
+      expect(response).to have_http_status(:unauthorized)
+
+      patch "/api/v1/game_lists/#{members_list.id}", params: { data: { name: "Signed out" } }, as: :json
       expect(response).to have_http_status(:unauthorized)
     end
   end
