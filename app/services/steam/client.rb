@@ -40,7 +40,15 @@ module Steam
     MAX_JITTER_SECONDS = 0.25
     USER_AGENT = "RPGClubApi/SteamImport"
     PLATFORM_LABEL = "PC"
-    APP_ICON_URL = "https://media.steampowered.com/steamcommunity/public/images/apps/%<app_id>s/%<hash>s.jpg"
+    # Steam serves app and Achievement art from `shared.*.steamstatic.com`
+    # under `community_assets/`. The older `steamcommunity/public/images/`
+    # path (on `media.steampowered.com`, `steamcdn-a.akamaihd.net` and
+    # friends) now answers 404 for it.
+    APP_ICON_URL = "https://shared.akamai.steamstatic.com/community_assets/images/apps/%<app_id>s/%<hash>s.jpg"
+    # ...but GetSchemaForGame still reports Achievement art on that retired
+    # host and path. Rewrite it onto the live one, file for file.
+    LEGACY_ICON_URL = %r{\Ahttps?://[^/]+/steamcommunity/public/images/apps/(?<app_id>\d+)/(?<file>[^/]+)\z}
+    ICON_BASE_URL = "https://shared.akamai.steamstatic.com/community_assets/images/apps"
 
     # `http`, `sleeper` and `clock` are seams for specs: a Faraday connection, a
     # callable taking seconds to wait, and a callable returning monotonic
@@ -192,14 +200,27 @@ module Steam
       end
     end
 
+    # An Achievement art URL as Steam reports it, moved onto the live host
+    # when it is on the retired one (see LEGACY_ICON_URL); nil when blank.
+    # Any other URL passes through unchanged.
+    def live_icon_url(raw_url)
+      url = raw_url.to_s.strip
+      return if url.empty?
+
+      match = LEGACY_ICON_URL.match(url)
+      return url unless match
+
+      "#{ICON_BASE_URL}/#{match[:app_id]}/#{match[:file]}"
+    end
+
     # Hidden achievements come without a description; it stays nil.
     def achievement_definition(raw, display_order, rarity)
       Achievements::Providers::AchievementDefinition.new(
         external_id: raw["name"],
         name: raw["displayName"].to_s.strip,
         description: raw["description"].to_s.strip.presence,
-        icon_url: raw["icon"].presence,
-        icon_locked_url: raw["icongray"].presence,
+        icon_url: live_icon_url(raw["icon"]),
+        icon_locked_url: live_icon_url(raw["icongray"]),
         hidden: raw["hidden"].to_i == 1,
         display_order: display_order,
         rarity: rarity

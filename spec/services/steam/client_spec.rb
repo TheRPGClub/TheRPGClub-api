@@ -182,7 +182,7 @@ RSpec.describe Steam::Client do
       expect(client.played_sets(steam_id)).to eq([
         Achievements::Providers::PlayedSet.new(
           external_id: "620", title: "Portal 2", platform_label: "PC",
-          icon_url: "https://media.steampowered.com/steamcommunity/public/images/apps/620/abc123.jpg",
+          icon_url: "https://shared.akamai.steamstatic.com/community_assets/images/apps/620/abc123.jpg",
           activity_at: Time.utc(2023, 11, 14, 22, 13, 20), playtime_minutes: 900
         ),
         Achievements::Providers::PlayedSet.new(
@@ -310,6 +310,56 @@ RSpec.describe Steam::Client do
           ]
         )
       )
+      stubs.verify_stubbed_calls
+    end
+
+    # Steam still reports Achievement art on the retired
+    # `steamcommunity/public/images/` path (e.g. steamcdn-a.akamaihd.net),
+    # which now 404s; the same file lives under `community_assets/` on
+    # `shared.akamai.steamstatic.com`. The client stores the live URL.
+    it "rewrites legacy Steam Achievement art URLs onto the live community_assets host" do
+      legacy_schema = json(game: {
+        gameName: "Queen's Domain",
+        availableGameStats: {
+          achievements: [
+            {
+              name: "cha_area_aqr", displayName: "Area", description: "Find the area.",
+              icon: "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/1799840/" \
+                "cc346c6502e52936ff24342c05fd54f6f7f8b5ee.jpg",
+              icongray: "https://media.steampowered.com/steamcommunity/public/images/apps/1799840/" \
+                "d505269aedf1d9609a06c0dbf6c9d6631975603a.jpg",
+              hidden: 0
+            },
+            {
+              name: "cha_no_art", displayName: "No Art", icon: "", icongray: "  ", hidden: 0
+            }
+          ]
+        }
+      })
+      stubs.get(schema_path) { legacy_schema }
+      stubs.get(player_path) do
+        json(playerstats: {
+          steamID: steam_id, gameName: "Queen's Domain", success: true,
+          achievements: [
+            { apiname: "cha_area_aqr", achieved: 0, unlocktime: 0 },
+            { apiname: "cha_no_art", achieved: 0, unlocktime: 0 }
+          ]
+        })
+      end
+      stubs.get(global_path) { json(achievementpercentages: { achievements: [] }) }
+
+      set = client.set_with_progress(steam_id, 1_799_840)
+
+      expect(set.achievements.map(&:icon_url)).to eq([
+        "https://shared.akamai.steamstatic.com/community_assets/images/apps/1799840/" \
+          "cc346c6502e52936ff24342c05fd54f6f7f8b5ee.jpg",
+        nil
+      ])
+      expect(set.achievements.map(&:icon_locked_url)).to eq([
+        "https://shared.akamai.steamstatic.com/community_assets/images/apps/1799840/" \
+          "d505269aedf1d9609a06c0dbf6c9d6631975603a.jpg",
+        nil
+      ])
       stubs.verify_stubbed_calls
     end
 
