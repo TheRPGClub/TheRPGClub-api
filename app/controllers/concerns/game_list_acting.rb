@@ -20,7 +20,9 @@ module GameListActing
 
   def actor
     @actor ||=
-      if current_principal.service?
+      if current_principal.nil?
+        GameLists::Actor.new(user_id: nil, moderator: false, admin: false)
+      elsif current_principal.service?
         member = acting_member
         GameLists::Actor.new(user_id: member&.user_id, moderator: member&.moderator_or_above? ? true : false,
           admin: member&.admin_or_above? ? true : false)

@@ -17,6 +17,10 @@ module Api
 
       feature :game_lists
 
+      # Anyone reads the lists the actor may read, Visitors included, so the
+      # reads need no sign-in; writes still do.
+      skip_before_action :require_authentication!, only: %i[index show user_index game_index]
+
       # The fields of `data` a list takes on create; `club` is create-only.
       FIELDS = %w[name description visibility sort].freeze
 
